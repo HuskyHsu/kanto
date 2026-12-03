@@ -1,66 +1,63 @@
 name: Dependabot auto-merge
 
-on: pull_request_target
+on:
+  workflow_run:
+    workflows: ['PR Build']
+    types:
+      - completed
 
 permissions:
   contents: write
   pull-requests: write
 
 jobs:
-  dependabot:
+  auto-merge:
     runs-on: ubuntu-latest
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
     steps:
-      - name: Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v2
-        with:
-          github-token: "${{ secrets.GITHUB_TOKEN }}"
-
-      - name: Checkout PR
-        if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-patch'
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-
-      - name: Setup Node
-        if: >-
-          success() && (
-            steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
-            steps.metadata.outputs.update-type == 'version-update:semver-patch'
-          )
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: 'npm'
-
-      - name: Install dependencies
-        if: >-
-          success() && (
-            steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
-            steps.metadata.outputs.update-type == 'version-update:semver-patch'
-          )
-        run: npm ci
-
-      - name: Build
-        if: >-
-          success() && (
-            steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
-            steps.metadata.outputs.update-type == 'version-update:semver-patch'
-          )
-        run: npm run build
-
-      - name: Approve and merge
-        if: >-
-          success() && (
-            steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
-            steps.metadata.outputs.update-type == 'version-update:semver-patch'
-          )
+      - name: Check Dependabot PR and merge minor/patch
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          PR_JSON=$(gh api "repos/$GH_REPO/commits/$HEAD_SHA/pulls" --jq '[.[] | select(.state == "open")][0] // empty')
+          if [ -z "$PR_JSON" ]; then
+            echo "No open PR found for commit $HEAD_SHA"
+            exit 0
+          fi
+
+          PR_AUTHOR=$(echo "$PR_JSON" | jq -r '.user.login')
+          PR_NUM=$(echo "$PR_JSON" | jq -r '.number')
+          PR_URL=$(echo "$PR_JSON" | jq -r '.html_url')
+
+          if [ "$PR_AUTHOR" != "dependabot[bot]" ]; then
+            echo "PR #$PR_NUM is authored by $PR_AUTHOR, skipping."
+            exit 0
+          fi
+
+          COMMIT_MSG=$(gh api "repos/$GH_REPO/commits/$HEAD_SHA" --jq '.commit.message')
+          export COMMIT_MSG
+
+          IS_MINOR_OR_PATCH=$(node -e '
+            const msg = process.env.COMMIT_MSG || "";
+            const re = /(?:Bumps\s+\[[^\]]+\]\([^)]+\)|Updates\s+`[^`]+`)\s+from\s+v?(\d+)\.\d+\.\d+(?:-[^\s]+)?\s+to\s+v?(\d+)\.\d+\.\d+(?:-[^\s]+)?/g;
+            const matches = [...msg.matchAll(re)];
+            if (matches.length === 0) {
+              console.log("false");
+              process.exit(0);
+            }
+            const allSameMajor = matches.every((m) => m[1] === m[2]);
+            console.log(allSameMajor ? "true" : "false");
+          ')
+
+          if [ "$IS_MINOR_OR_PATCH" != "true" ]; then
+            echo "PR #$PR_NUM includes a major update or unknown version format, skipping auto-merge."
+            exit 0
+          fi
+
+          echo "PR #$PR_NUM is a minor/patch Dependabot update and PR Build passed. Merging..."
           gh pr review --approve "$PR_URL" || true
           gh pr merge --squash "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
