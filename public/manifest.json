@@ -3,14 +3,26 @@
   "short_name": "FireRed & LeafGreen Pokédex",
   "icons": [
     {
+      "src": "images/appIcon/pwa-192x192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "images/appIcon/pwa-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
       "src": "images/appIcon/pwa-maskable-512x512.png",
       "type": "image/png",
       "sizes": "512x512",
-      "purpose": "maskable any"
+      "purpose": "maskable"
     }
   ],
   "display": "standalone",
-  "background_color": "#B5E1C8",
+  "background_color": "#202835",
   "theme_color": "#6DC9A1",
   "start_url": "."
 }

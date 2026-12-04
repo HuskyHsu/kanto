@@ -25,9 +25,9 @@ export class PWAImageCache {
 
       // Preload commonly used images
       const criticalImages = [
-        '/images/pwa-192x192.png',
-        '/images/pwa-512x512.png',
-        '/images/favicon.ico',
+        `${import.meta.env.BASE_URL}images/appIcon/pwa-192x192.png`,
+        `${import.meta.env.BASE_URL}images/appIcon/pwa-512x512.png`,
+        `${import.meta.env.BASE_URL}images/logo.png`,
       ];
 
       const promises = criticalImages.map(async (url) => {
