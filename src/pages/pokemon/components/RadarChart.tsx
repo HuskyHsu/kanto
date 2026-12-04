@@ -5,8 +5,10 @@ const center = [radius * 1.5, radius * 1.5];
 
 type RadarPorps = {
   stats: [number, number, number, number, number, number];
-  EVs: [number, number, number, number, number, number];
+  EVs?: [number, number, number, number, number, number];
+  maxValues?: [number, number, number, number, number, number];
   color?: string;
+  showTotal?: boolean;
 };
 
 type LinePorps = {
@@ -84,8 +86,10 @@ const TotalText = ({ value }: TextPorps) => {
 
 export function RadarChart({
   stats: [hp, atk, def, spAtk, spDef, speed],
-  color = '#339DDF',
-  EVs: [ev_hp, ev_atk, ev_def, ev_spAtk, ev_spDef, ev_speed],
+  color = 'fill-[#339DDF]',
+  EVs: [ev_hp, ev_atk, ev_def, ev_spAtk, ev_spDef, ev_speed] = [0, 0, 0, 0, 0, 0],
+  maxValues: [maxHp, maxAtk, maxDef, maxSpAtk, maxSpDef, maxSpeed] = [216, 216, 230, 216, 230, 153],
+  showTotal = true,
 }: RadarPorps) {
   const total = hp + atk + def + spAtk + spDef + speed;
 
@@ -93,15 +97,13 @@ export function RadarChart({
     .map((_, i) => 30 + i * 60)
     .map((deg) => getPosition(deg, radius));
 
-  // [ 216, 190, 230, 216, 163, 150 ]
-
   const speciesStrength = [
-    getPosition(270, (hp * radius) / 216),
-    getPosition(330, (atk * radius) / 216),
-    getPosition(30, (def * radius) / 230),
-    getPosition(90, (speed * radius) / 153),
-    getPosition(150, (spDef * radius) / 230),
-    getPosition(210, (spAtk * radius) / 216),
+    getPosition(270, (hp * radius) / maxHp),
+    getPosition(330, (atk * radius) / maxAtk),
+    getPosition(30, (def * radius) / maxDef),
+    getPosition(90, (speed * radius) / maxSpeed),
+    getPosition(150, (spDef * radius) / maxSpDef),
+    getPosition(210, (spAtk * radius) / maxSpAtk),
   ];
 
   // ['HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed']
@@ -133,7 +135,7 @@ export function RadarChart({
             deg={label.deg}
           />
         ))}
-        <TotalText text={'total'} value={total} />
+        {showTotal && <TotalText text={'total'} value={total} />}
       </g>
     </svg>
   );

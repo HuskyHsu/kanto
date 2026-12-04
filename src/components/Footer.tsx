@@ -1,9 +1,27 @@
 import { ReleaseNotesModal } from '@/components/ReleaseNotesModal';
 import { useManualReleaseChecker } from '@/hooks/useManualReleaseChecker';
 import { ExternalLink, Github } from 'lucide-react';
+import { useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 export const Footer = () => {
   const { releases, showModal, closeModal } = useManualReleaseChecker();
+  const navigate = useNavigate();
+  const tapCountRef = useRef(0);
+  const lastTapRef = useRef(0);
+
+  const handleSecretTap = () => {
+    const now = Date.now();
+    if (now - lastTapRef.current > 2000) {
+      tapCountRef.current = 0;
+    }
+    lastTapRef.current = now;
+    tapCountRef.current += 1;
+    if (tapCountRef.current >= 5) {
+      tapCountRef.current = 0;
+      navigate('/pk3-editor');
+    }
+  };
 
   return (
     <>
@@ -23,6 +41,7 @@ export const Footer = () => {
                   src={`${import.meta.env.BASE_URL}images/logo.png`}
                   className='w-6 h-6 opacity-70 mix-blend-multiply'
                   alt='Kanto'
+                  onClick={handleSecretTap}
                 />
                 <span className='text-sm font-medium text-[#115e59]'>
                   FireRed & LeafGreen Pokédex

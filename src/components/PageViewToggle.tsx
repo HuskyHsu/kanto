@@ -5,11 +5,13 @@ import { useLocation, useNavigate } from 'react-router-dom';
 export default function PageViewToggle() {
   const location = useLocation();
   const navigate = useNavigate();
-  const currentView = location.pathname.includes('moves')
-    ? 'moves'
-    : location.pathname.includes('locations')
-      ? 'locations'
-      : 'pokemon';
+  const currentView = location.pathname.includes('pk3-editor')
+    ? 'pk3-editor'
+    : location.pathname.includes('moves')
+      ? 'moves'
+      : location.pathname.includes('locations')
+        ? 'locations'
+        : 'pokemon';
 
   const handleToggle = (view: 'pokemon' | 'moves' | 'locations') => {
     if (view === currentView) return;
