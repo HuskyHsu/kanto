@@ -29,6 +29,8 @@ export class PWAImageCache {
         `${import.meta.env.BASE_URL}images/appIcon/pwa-512x512.png`,
         `${import.meta.env.BASE_URL}images/logo.svg`,
         `${import.meta.env.BASE_URL}images/logo-header.svg`,
+        `${import.meta.env.BASE_URL}images/logo-moves.svg`,
+        `${import.meta.env.BASE_URL}images/logo-locations.svg`,
       ];
 
       const promises = criticalImages.map(async (url) => {

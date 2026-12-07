@@ -49,15 +49,15 @@ export const RadarTab: React.FC = () => {
     <div className='p-2.5 space-y-3 text-slate-800'>
       {/* Location Selector */}
       <div className='space-y-1.5'>
-        <label className='text-[10px] font-press-start text-slate-600 flex items-center gap-1'>
-          <Compass className='w-3 h-3 text-[#34925e]' />
+        <label className='text-xs font-sans font-extrabold text-[#15181D] flex items-center gap-1'>
+          <Compass className='w-3.5 h-3.5 text-[#469C43]' />
           <span>AREA</span>
         </label>
         <div className='relative'>
           <select
             value={currentLocation?.id || ''}
             onChange={(e) => setSelectedLocationId(e.target.value)}
-            className='w-full px-2.5 py-1.5 text-xs font-bold bg-white border-2 border-slate-300 rounded-[8px] shadow-[2px_2px_0_0_rgba(203,213,225,1)] text-slate-800 focus:outline-none focus:border-[#34925e] cursor-pointer truncate'
+            className='w-full px-3 py-1.5 text-xs font-bold bg-white ring-1 ring-[#15181D]/12 rounded-full shadow-[0_2px_0_rgba(21,24,29,0.1)] text-[#15181D] focus:outline-none focus:ring-2 focus:ring-[#469C43] cursor-pointer truncate'
           >
             {locationList.map((loc) => {
               const locName = loc.name.zh;
@@ -74,18 +74,18 @@ export const RadarTab: React.FC = () => {
 
       {/* Encounters Showcase - Retro Icon Grid */}
       {loading ? (
-        <div className='text-center py-6 text-xs text-slate-400 font-press-start text-[10px]'>
+        <div className='text-center py-6 text-xs text-slate-400 font-sans font-bold'>
           LOADING...
         </div>
       ) : !currentLocation || uniqueEncounters.length === 0 ? (
-        <div className='text-center py-6 border-2 border-dashed border-slate-300 rounded-[8px] bg-white p-3 shadow-[1px_1px_0_0_rgba(203,213,225,1)]'>
+        <div className='text-center py-6 border border-dashed border-slate-300 rounded-xl bg-white/80 p-3'>
           <MapPin className='w-5 h-5 text-slate-300 mx-auto mb-1' />
-          <p className='text-[10px] font-press-start text-slate-400'>NO WILD PM</p>
+          <p className='text-xs font-sans font-bold text-slate-400'>NO WILD PM</p>
         </div>
       ) : (
         <div className='space-y-1.5'>
           <div className='flex items-center justify-between px-0.5'>
-            <span className='text-[10px] font-press-start text-slate-600'>
+            <span className='text-xs font-sans font-extrabold text-[#15181D]'>
               WILD ({uniqueEncounters.length})
             </span>
           </div>

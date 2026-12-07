@@ -17,6 +17,8 @@ interface AggregatedEncounter {
   pid: number;
   name: { zh: string; en: string; ja?: string };
   chance: number;
+  frChance: number;
+  lgChance: number;
   minLevel: number;
   maxLevel: number;
 }
@@ -53,6 +55,7 @@ export const TeamTab: React.FC = () => {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [radarVersion, setRadarVersion] = useState<'all' | 'firered' | 'leafgreen'>('all');
 
   // Pointer Drag Tracking (Unified for Mobile Touch and Desktop Mouse)
   const gridContainerRef = useRef<HTMLDivElement | null>(null);
@@ -193,6 +196,11 @@ export const TeamTab: React.FC = () => {
       const methodMap = new Map<string, Map<number, AggregatedEncounter>>();
 
       area.encounters.forEach((enc) => {
+        const addFr = enc.version === 'firered' || enc.version === 'both' ? enc.chance : 0;
+        const addLg = enc.version === 'leafgreen' || enc.version === 'both' ? enc.chance : 0;
+        if (radarVersion === 'firered' && addFr === 0) return;
+        if (radarVersion === 'leafgreen' && addLg === 0) return;
+
         const m = enc.method;
         if (!methodMap.has(m)) {
           methodMap.set(m, new Map<number, AggregatedEncounter>());
@@ -201,14 +209,29 @@ export const TeamTab: React.FC = () => {
         const existing = pidMap.get(enc.pid);
 
         if (existing) {
-          existing.chance += enc.chance;
+          existing.frChance += addFr;
+          existing.lgChance += addLg;
+          existing.chance =
+            radarVersion === 'firered'
+              ? existing.frChance
+              : radarVersion === 'leafgreen'
+                ? existing.lgChance
+                : Math.max(existing.frChance, existing.lgChance);
           existing.minLevel = Math.min(existing.minLevel, enc.minLevel);
           existing.maxLevel = Math.max(existing.maxLevel, enc.maxLevel);
         } else {
+          const chance =
+            radarVersion === 'firered'
+              ? addFr
+              : radarVersion === 'leafgreen'
+                ? addLg
+                : Math.max(addFr, addLg);
           pidMap.set(enc.pid, {
             pid: enc.pid,
             name: enc.name,
-            chance: enc.chance,
+            chance,
+            frChance: addFr,
+            lgChance: addLg,
             minLevel: enc.minLevel,
             maxLevel: enc.maxLevel,
           });
@@ -240,7 +263,7 @@ export const TeamTab: React.FC = () => {
     });
 
     return sections;
-  }, [currentLocation, displayLanguage]);
+  }, [currentLocation, displayLanguage, radarVersion]);
 
   const totalWildCount = useMemo(() => {
     const pids = new Set<number>();
@@ -417,16 +440,16 @@ export const TeamTab: React.FC = () => {
     <div className='relative p-2 space-y-3'>
       {/* Toast Notification (Floating absolute to prevent screen jumping / layout shift) */}
       {toastMessage && (
-        <div className='absolute top-2 left-1/2 -translate-x-1/2 py-1 px-3 text-[10px] font-press-start bg-slate-900/95 text-[#34925e] rounded-[6px] border border-slate-700 shadow-xl z-50 pointer-events-none animate-fade-in whitespace-nowrap'>
+        <div className='absolute top-2 left-1/2 -translate-x-1/2 py-1 px-3 text-[11px] font-sans font-bold bg-[#15181D]/95 text-[#79D58F] rounded-full shadow-xl z-50 pointer-events-none animate-fade-in whitespace-nowrap'>
           {toastMessage}
         </div>
       )}
 
       {/* Quick Add Button if Currently Viewing a Pokemon */}
       {currentViewingPokemon && (
-        <div className='bg-white border-2 border-[#34925e] rounded-[8px] p-2 flex flex-col gap-1.5 shadow-[2px_2px_0_0_rgba(52,146,94,0.2)]'>
+        <div className='bg-white/95 ring-1 ring-[#15181D]/10 rounded-xl p-2 flex flex-col gap-1.5 shadow-[0_2px_0_rgba(21,24,29,0.1)]'>
           <div className='flex items-center gap-1.5 min-w-0'>
-            <div className='w-10 h-10 rounded-[4px] border border-slate-300 flex items-center justify-center shrink-0 overflow-hidden'>
+            <div className='w-10 h-10 rounded-lg ring-1 ring-[#15181D]/10 flex items-center justify-center shrink-0 overflow-hidden'>
               <PokemonIconLink
                 pokemon={currentViewingPokemon}
                 className='p-0 w-full h-full'
@@ -434,21 +457,21 @@ export const TeamTab: React.FC = () => {
                 fillBg
               />
             </div>
-            <span className='text-xs font-bold text-slate-800 truncate'>
+            <span className='text-xs font-bold text-[#15181D] truncate'>
               {currentViewingPokemon.name.zh}
             </span>
           </div>
 
           {isCurrentInTeam ? (
-            <span className='text-[10px] text-center font-press-start text-[#34925e] bg-emerald-50 py-1 rounded-[4px] border border-emerald-200'>
+            <span className='text-[11px] text-center font-sans font-bold text-[#2E7D32] bg-emerald-50 py-1 rounded-full ring-1 ring-emerald-200'>
               ✓ IN TEAM
             </span>
           ) : (
             <button
               onClick={handleAddCurrentViewing}
-              className='w-full py-1.5 px-2 text-[10px] font-press-start bg-[#34925e] hover:bg-[#2c7a4f] text-white rounded-[6px] border border-[#276e46] shadow-[2px_2px_0_0_rgba(39,110,70,1)] hover:shadow-[1px_1px_0_0_rgba(39,110,70,1)] hover:translate-y-px active:shadow-none flex items-center justify-center gap-1 transition-all cursor-pointer'
+              className='w-full py-1.5 px-2 text-[11px] font-sans font-bold bg-[#15181D] hover:bg-slate-800 text-white rounded-full shadow-[0_2px_0_rgba(21,24,29,0.2)] hover:-translate-y-0.5 active:translate-y-0 active:shadow-none flex items-center justify-center gap-1 transition-all cursor-pointer'
             >
-              <Plus className='w-3 h-3 stroke-3' /> 加入隊伍
+              <Plus className='w-3.5 h-3.5 stroke-2.5' /> 加入隊伍
             </button>
           )}
         </div>
@@ -501,9 +524,9 @@ export const TeamTab: React.FC = () => {
       {/* Edit Mode Switch */}
       {/* Edit Mode Switch (Only shown when team has members) */}
       {team.length > 0 && (
-        <div className='flex items-center justify-between px-1 pb-0.5 border-b border-slate-200'>
+        <div className='flex items-center justify-between px-1 pb-1 border-b border-[#15181D]/10'>
           <div className='flex items-center gap-1.5'>
-            <span className='text-[10px] font-press-start text-slate-400'>
+            <span className='text-[11px] font-sans font-bold text-slate-400 tracking-wide'>
               {isEditing ? 'EDITING' : 'READY'}
             </span>
             {isEditing && (
@@ -514,21 +537,21 @@ export const TeamTab: React.FC = () => {
           </div>
           <button
             onClick={() => setIsEditing(!isEditing)}
-            className={`flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[9px] font-press-start transition-all cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-sans font-bold transition-all cursor-pointer ${
               isEditing
-                ? 'bg-amber-100 text-amber-900 border-2 border-amber-400 shadow-[1px_1px_0_0_rgba(251,191,36,1)]'
-                : 'bg-white text-slate-600 border-2 border-slate-300 hover:border-slate-400 shadow-[1px_1px_0_0_rgba(203,213,225,1)] hover:translate-y-px hover:shadow-none'
+                ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-400 shadow-[0_1px_0_rgba(251,191,36,0.6)]'
+                : 'bg-white text-slate-600 ring-1 ring-[#15181D]/12 shadow-[0_1px_0_rgba(21,24,29,0.12)] hover:text-[#15181D]'
             }`}
             title={isEditing ? '完成編輯' : '切換為刪除模式'}
           >
             {isEditing ? (
               <>
-                <Check className='w-2.5 h-2.5 text-emerald-700 stroke-3' />
+                <Check className='w-3 h-3 text-emerald-700 stroke-2.5' />
                 <span>DONE</span>
               </>
             ) : (
               <>
-                <Settings2 className='w-2.5 h-2.5 text-slate-500' />
+                <Settings2 className='w-3 h-3 text-slate-500' />
                 <span>EDIT</span>
               </>
             )}
@@ -537,12 +560,12 @@ export const TeamTab: React.FC = () => {
       )}
 
       {/* Section 1: 隊伍清單 (TEAM: 動態空格，上限 MAX_TEAM_SIZE) */}
-      <div className='space-y-1'>
+      <div className='space-y-1.5'>
         <div className='flex items-center justify-between px-0.5'>
-          <div className='flex items-center gap-1 text-[10px] font-press-start text-slate-700 uppercase'>
-            <span className='w-1.5 h-1.5 rounded-full bg-[#34925e]'></span>
+          <div className='flex items-center gap-1.5 text-xs font-sans font-extrabold text-[#15181D] uppercase tracking-tight'>
+            <span className='w-2 h-2 rounded-full bg-[#469C43]'></span>
             <span>TEAM</span>
-            <span className='text-slate-400 font-mono text-[11px]'>
+            <span className='text-slate-400 font-mono text-[11px] font-semibold'>
               ({team.length}/{MAX_TEAM_SIZE})
             </span>
           </div>
@@ -550,9 +573,9 @@ export const TeamTab: React.FC = () => {
             <button
               onClick={() => setIsSearching(true)}
               title='搜尋添加'
-              className='p-0.5 text-slate-400 hover:text-[#34925e]'
+              className='p-1 rounded-full text-slate-400 hover:text-[#15181D] hover:bg-white transition-colors cursor-pointer'
             >
-              <Search className='w-3 h-3 stroke-3' />
+              <Search className='w-3.5 h-3.5 stroke-2.5' />
             </button>
           )}
         </div>
@@ -564,22 +587,22 @@ export const TeamTab: React.FC = () => {
       </div>
 
       {/* Section 2: 地圖雷達 (Radar: Location + Grouped by Encounter Method) */}
-      <div className='space-y-2 pt-2 border-t-2 border-slate-200'>
+      <div className='space-y-2 pt-2.5 border-t border-[#15181D]/10'>
         <div className='flex items-center justify-between px-0.5'>
-          <div className='flex items-center gap-1 text-[10px] font-press-start text-slate-700 uppercase'>
-            <Compass className='w-3 h-3 text-[#34925e]' />
+          <div className='flex items-center gap-1.5 text-xs font-sans font-extrabold text-[#15181D] uppercase tracking-tight'>
+            <Compass className='w-3.5 h-3.5 text-[#469C43]' />
             <span>RADAR</span>
           </div>
-          <span className='text-[10px] font-mono text-slate-400'>
+          <span className='text-[11px] font-sans font-semibold text-slate-500'>
             {totalWildCount} 種寶可夢
           </span>
         </div>
 
-        {/* Location Dropdown */}
+        {/* Location Dropdown + Version Filter */}
         <select
           value={currentLocation?.id || ''}
           onChange={(e) => setSelectedLocationId(e.target.value)}
-          className='w-full px-2 py-1 text-[11px] font-bold bg-white border-2 border-slate-300 rounded-[6px] shadow-[1px_1px_0_0_rgba(203,213,225,1)] text-slate-800 focus:outline-none focus:border-[#34925e] cursor-pointer truncate'
+          className='w-full px-3 py-1.5 text-xs font-bold bg-white ring-1 ring-[#15181D]/12 rounded-full shadow-[0_2px_0_rgba(21,24,29,0.1)] text-[#15181D] focus:outline-none focus:ring-2 focus:ring-[#469C43] cursor-pointer truncate'
         >
           {locationList.map((loc) => {
             const locName = loc.name.zh;
@@ -592,28 +615,66 @@ export const TeamTab: React.FC = () => {
           })}
         </select>
 
+        {/* Version Filter Pill: ALL / FR / LG */}
+        <div className='grid grid-cols-3 gap-1 bg-white/80 p-0.5 rounded-full ring-1 ring-[#15181D]/10'>
+          <button
+            type='button'
+            onClick={() => setRadarVersion('all')}
+            className={`py-1 rounded-full text-[10px] font-sans font-bold transition-all cursor-pointer ${
+              radarVersion === 'all'
+                ? 'bg-[#15181D] text-white shadow-xs'
+                : 'text-slate-600 hover:text-[#15181D]'
+            }`}
+          >
+            全部
+          </button>
+          <button
+            type='button'
+            onClick={() => setRadarVersion('firered')}
+            className={`py-1 rounded-full text-[10px] font-sans font-bold transition-all cursor-pointer ${
+              radarVersion === 'firered'
+                ? 'bg-[#D63427] text-white shadow-xs'
+                : 'text-slate-600 hover:text-[#D63427]'
+            }`}
+          >
+            火紅
+          </button>
+          <button
+            type='button'
+            onClick={() => setRadarVersion('leafgreen')}
+            className={`py-1 rounded-full text-[10px] font-sans font-bold transition-all cursor-pointer ${
+              radarVersion === 'leafgreen'
+                ? 'bg-[#469C43] text-white shadow-xs'
+                : 'text-slate-600 hover:text-[#469C43]'
+            }`}
+          >
+            葉綠
+          </button>
+        </div>
+
         {/* Wild Encounters Grouped by Method (Walk, Surf, Rods, etc.) */}
         {loadingLocation ? (
-          <div className='text-center py-4 text-[10px] font-press-start text-slate-400'>
+          <div className='text-center py-4 text-xs font-sans font-bold text-slate-400'>
             LOADING...
           </div>
         ) : !currentLocation || methodSections.length === 0 ? (
-          <div className='text-center py-3 border-2 border-dashed border-slate-300 rounded-[8px] bg-white shadow-[1px_1px_0_0_rgba(203,213,225,0.6)]'>
+          <div className='text-center py-3 border border-dashed border-slate-300 rounded-xl bg-white/80'>
             <MapPin className='w-4 h-4 text-slate-300 mx-auto mb-0.5' />
-            <p className='text-[9px] font-press-start text-slate-400'>NO WILD PM</p>
+            <p className='text-[11px] font-sans font-bold text-slate-400'>NO WILD PM</p>
           </div>
         ) : (
           <div className='space-y-2.5'>
             {methodSections.map((section) => (
               <div key={section.method} className='space-y-1'>
                 {/* Method Sub-Header */}
-                <div className='flex items-center justify-between text-[10px] font-bold text-slate-700 bg-slate-100/90 px-1.5 py-0.5 rounded-[4px] border border-slate-200'>
+                <div className='flex items-center justify-between text-[11px] font-bold text-[#15181D] bg-white/90 px-2.5 py-1 rounded-full ring-1 ring-[#15181D]/8'>
                   <span className='flex items-center gap-1'>
                     <span>{section.icon}</span>
                     <span>{section.name}</span>
                   </span>
                   <span className='font-mono text-[9px] text-slate-400 font-semibold'>
-                    {section.encounters.length} 隻 ({section.totalChance}%)
+                    {section.encounters.length} 隻
+                    {radarVersion !== 'all' ? ` (${section.totalChance}%)` : ''}
                   </span>
                 </div>
 
@@ -621,20 +682,50 @@ export const TeamTab: React.FC = () => {
                 <div className='grid grid-cols-3 gap-1.5'>
                   {section.encounters.map((enc) => {
                     const pm = pokemonMap.get(enc.pid) || { pid: enc.pid, name: enc.name };
+                    const isFrOnly = radarVersion === 'all' && enc.frChance > 0 && enc.lgChance === 0;
+                    const isLgOnly = radarVersion === 'all' && enc.lgChance > 0 && enc.frChance === 0;
+                    const isDiff =
+                      radarVersion === 'all' &&
+                      enc.frChance > 0 &&
+                      enc.lgChance > 0 &&
+                      enc.frChance !== enc.lgChance;
+                    const chanceTitle = isDiff
+                      ? `火紅 ${enc.frChance}% / 葉綠 ${enc.lgChance}%`
+                      : isFrOnly
+                        ? `火紅限定 ${enc.frChance}%`
+                        : isLgOnly
+                          ? `葉綠限定 ${enc.lgChance}%`
+                          : `${enc.chance}%`;
+
                     return (
                       <div
                         key={`${section.method}-${enc.pid}`}
-                        className='group relative aspect-square rounded-[8px] bg-white border-2 border-slate-300 hover:border-[#34925e] flex flex-col items-center justify-center overflow-hidden transition-all shadow-[2px_2px_0_0_rgba(203,213,225,1)] hover:shadow-[2px_3px_0_0_rgba(52,146,94,0.35)] hover:-translate-y-0.5 active:translate-y-0 active:shadow-none cursor-pointer'
-                        title={`${enc.name.zh} #${enc.pid} (Lv.${enc.minLevel === enc.maxLevel ? enc.minLevel : `${enc.minLevel}-${enc.maxLevel}`}，機率: ${enc.chance}%)`}
+                        className='group relative aspect-square rounded-xl bg-white ring-1 ring-[#15181D]/10 hover:ring-[#469C43] flex flex-col items-center justify-center overflow-hidden transition-all shadow-[0_2px_0_rgba(21,24,29,0.1)] hover:shadow-[0_3px_0_rgba(70,156,67,0.25)] hover:-translate-y-0.5 active:translate-y-0 active:shadow-none cursor-pointer'
+                        title={`${enc.name.zh} #${enc.pid} (Lv.${enc.minLevel === enc.maxLevel ? enc.minLevel : `${enc.minLevel}-${enc.maxLevel}`}，機率: ${chanceTitle})`}
                       >
                         <PokemonIconLink
                           pokemon={pm}
                           className='p-0 w-full h-full'
                           fillBg
                         />
-                        <span className='absolute bottom-0.5 right-1 text-[8px] font-mono font-bold text-slate-500 group-hover:text-[#34925e] bg-white/80 px-0.5 rounded-xs z-20 pointer-events-none'>
-                          {enc.chance}%
-                        </span>
+                        {isFrOnly ? (
+                          <span className='absolute bottom-0.5 right-0.5 text-[8px] font-mono font-bold text-white bg-[#D63427] px-1 rounded-full z-20 pointer-events-none'>
+                            FR {enc.frChance}%
+                          </span>
+                        ) : isLgOnly ? (
+                          <span className='absolute bottom-0.5 right-0.5 text-[8px] font-mono font-bold text-white bg-[#469C43] px-1 rounded-full z-20 pointer-events-none'>
+                            LG {enc.lgChance}%
+                          </span>
+                        ) : isDiff ? (
+                          <span className='absolute bottom-0.5 right-0.5 text-[7.5px] leading-tight font-mono font-bold bg-white/90 px-1 rounded z-20 pointer-events-none flex flex-col items-end'>
+                            <span className='text-[#D63427]'>{enc.frChance}%</span>
+                            <span className='text-[#469C43]'>{enc.lgChance}%</span>
+                          </span>
+                        ) : (
+                          <span className='absolute bottom-0.5 right-1 text-[8px] font-mono font-bold text-slate-600 group-hover:text-[#469C43] bg-white/85 px-1 rounded-full z-20 pointer-events-none'>
+                            {enc.chance}%
+                          </span>
+                        )}
                       </div>
                     );
                   })}

@@ -107,7 +107,7 @@ export function SearchFilter({ searchKeyword, onSearchChange }: SearchFilterProp
   return (
     <div className='mb-4'>
       <div className='flex items-center justify-between mb-2'>
-        <h2 className='-ml-2 flex items-center text-sm font-semibold text-slate-700 font-press-start'>
+        <h2 className='-ml-1 flex items-center gap-1 text-sm sm:text-base font-extrabold tracking-tight text-[#15181D] font-sans'>
           <img
             src={`${import.meta.env.BASE_URL}images/type/PokemonBall_.png`}
             className='w-10 h-10'

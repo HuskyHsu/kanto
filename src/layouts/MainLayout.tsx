@@ -8,9 +8,13 @@ import { Outlet } from 'react-router-dom';
 function MainLayout() {
   return (
     <div
-      className='min-h-screen flex flex-col'
+      className='min-h-screen flex flex-col bg-[#C8E8D4]'
       style={{
-        backgroundImage: `url(${import.meta.env.BASE_URL}images/background.png)`,
+        backgroundImage: [
+          'linear-gradient(to right, rgba(21, 80, 45, 0.08) 1px, transparent 1px)',
+          'linear-gradient(to bottom, rgba(21, 80, 45, 0.08) 1px, transparent 1px)',
+        ].join(', '),
+        backgroundSize: '24px 24px',
       }}
     >
       {/* Floating action bar: fixed on all screens so it is always accessible regardless of scroll position */}

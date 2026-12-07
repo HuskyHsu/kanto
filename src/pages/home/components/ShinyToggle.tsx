@@ -18,29 +18,29 @@ function ShinyToggle({ isShiny, onToggle }: ShinyToggleProps) {
   };
 
   return (
-    <div className='flex gap-3 items-center font-press-start'>
+    <div className='flex gap-2.5 items-center font-sans'>
       <div className='flex flex-col justify-center h-10'>
         <button
           type='button'
           onClick={handleToggle}
           className={cn(
-            'relative inline-flex h-6 w-10 items-center border-2 border-[#34925e] rounded-md',
-            'transition-colors duration-100 ease-linear cursor-pointer',
-            'focus:outline-none shadow-[2px_2px_0_0_rgba(52,146,94,0.3)]',
-            isShiny ? 'bg-[#34925e]' : 'bg-white',
+            'relative inline-flex h-6 w-11 items-center rounded-full',
+            'transition-colors duration-150 cursor-pointer',
+            'focus:outline-none shadow-[0_2px_0_rgba(21,24,29,0.16)] ring-1 ring-[#15181D]/12',
+            isShiny ? 'bg-[#469C43]' : 'bg-white/95',
           )}
           role='switch'
           aria-checked={isShiny}
         >
           <span
             className={cn(
-              'inline-block h-[14px] w-[14px] transform transition-transform duration-100 ease-linear rounded-xs',
-              isShiny ? 'translate-x-[18px] bg-white' : 'translate-x-[4px] bg-[#34925e]',
+              'inline-block h-4 w-4 transform transition-transform duration-150 rounded-full',
+              isShiny ? 'translate-x-6 bg-white' : 'translate-x-1 bg-[#469C43]',
             )}
           />
         </button>
       </div>
-      <span className='text-[10px] text-slate-700 font-semibold Kantoleading-none'>Shiny</span>
+      <span className='text-xs text-[#15181D] font-bold leading-none'>Shiny</span>
     </div>
   );
 }

@@ -62,7 +62,7 @@ export default function MoveFilter({
 
   return (
     <div className='mb-6 space-y-4'>
-      <h2 className='-ml-2 text-sm font-semibold text-slate-700 mb-2 flex items-center font-press-start'>
+      <h2 className='-ml-1 text-sm sm:text-base font-extrabold tracking-tight text-[#15181D] mb-2 flex items-center gap-1 font-sans'>
         <img
           src={`${import.meta.env.BASE_URL}images/type/Move_.png`}
           className='w-10 h-10'
@@ -71,9 +71,9 @@ export default function MoveFilter({
       </h2>
       <div className='flex flex-col gap-3'>
         <div className='flex flex-wrap gap-2 items-center'>
-          <div className='w-full sm:w-20 shrink-0 text-xs font-semibold text-slate-500 font-press-start flex items-center gap-1 opacity-70' title='Physical'>
+          <div className='w-full sm:w-20 shrink-0 text-xs font-bold text-slate-600 font-sans flex items-center gap-1.5' title='Physical'>
             <PokemonTypes types={['Physical']} className='w-6 h-6' />
-            <span className='scale-75 origin-left'>Physical</span>
+            <span>Physical</span>
           </div>
           {physicalTypes.map((type) => {
             const isSelected = selectedType === type;
@@ -84,7 +84,8 @@ export default function MoveFilter({
                 key={type}
                 onClick={() => toggleType(type)}
                 className={cn(
-                  'flex items-center justify-center rounded-lg transition-all duration-100',
+                  'flex items-center justify-center rounded-lg transition-all duration-150 cursor-pointer',
+                  isSelected && 'ring-2 ring-[#15181D] ring-offset-2 scale-105 shadow-md',
                   shouldFade ? 'opacity-30' : 'opacity-100',
                   'hover:scale-110 active:scale-90',
                 )}
@@ -97,9 +98,9 @@ export default function MoveFilter({
         </div>
 
         <div className='flex flex-wrap gap-2 items-center'>
-          <div className='w-full sm:w-20 shrink-0 text-xs font-semibold text-slate-500 font-press-start flex items-center gap-1 opacity-70' title='Special'>
+          <div className='w-full sm:w-20 shrink-0 text-xs font-bold text-slate-600 font-sans flex items-center gap-1.5' title='Special'>
             <PokemonTypes types={['Special']} className='w-6 h-6' />
-            <span className='scale-75 origin-left'>Special</span>
+            <span>Special</span>
           </div>
           {specialTypes.map((type) => {
             const isSelected = selectedType === type;
@@ -110,7 +111,8 @@ export default function MoveFilter({
                 key={type}
                 onClick={() => toggleType(type)}
                 className={cn(
-                  'flex items-center justify-center rounded-lg transition-all duration-100',
+                  'flex items-center justify-center rounded-lg transition-all duration-150 cursor-pointer',
+                  isSelected && 'ring-2 ring-[#15181D] ring-offset-2 scale-105 shadow-md',
                   shouldFade ? 'opacity-30' : 'opacity-100',
                   'hover:scale-110 active:scale-90',
                 )}
@@ -123,7 +125,7 @@ export default function MoveFilter({
         </div>
       </div>
 
-      <h2 className='-ml-2 text-sm font-semibold text-slate-700 mb-2 flex items-center font-press-start'>
+      <h2 className='-ml-1 text-sm sm:text-base font-extrabold tracking-tight text-[#15181D] mb-2 flex items-center gap-1 font-sans'>
         <img
           src={`${import.meta.env.BASE_URL}images/type/Move_.png`}
           className='w-10 h-10'
@@ -153,29 +155,29 @@ export default function MoveFilter({
         })}
       </div>
 
-      <div className='flex gap-3 items-center font-press-start'>
+      <div className='flex gap-2.5 items-center font-sans'>
         <div className='flex flex-col justify-center h-10'>
           <button
             type='button'
             onClick={() => onTMChange(!isTM)}
             className={cn(
-              'relative inline-flex h-6 w-10 items-center border-2 border-[#34925e] rounded-md',
-              'transition-colors duration-100 ease-linear cursor-pointer',
-              'focus:outline-none shadow-[2px_2px_0_0_rgba(52,146,94,0.3)]',
-              isTM ? 'bg-[#34925e]' : 'bg-white',
+              'relative inline-flex h-6 w-11 items-center rounded-full',
+              'transition-colors duration-150 cursor-pointer',
+              'focus:outline-none shadow-[0_2px_0_rgba(21,24,29,0.16)] ring-1 ring-[#15181D]/12',
+              isTM ? 'bg-[#469C43]' : 'bg-white/95',
             )}
             role='switch'
             aria-checked={isTM}
           >
             <span
               className={cn(
-                'inline-block h-[14px] w-[14px] transform transition-transform duration-100 ease-linear rounded-xs',
-                isTM ? 'translate-x-[18px] bg-white' : 'translate-x-[4px] bg-[#34925e]',
+                'inline-block h-4 w-4 transform transition-transform duration-150 rounded-full',
+                isTM ? 'translate-x-6 bg-white' : 'translate-x-1 bg-[#469C43]',
               )}
             />
           </button>
         </div>
-        <span className='text-[10px] text-slate-700 font-semibold Kantoleading-none'>TM</span>
+        <span className='text-xs text-[#15181D] font-bold leading-none'>TM</span>
       </div>
 
     </div>

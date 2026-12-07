@@ -13,9 +13,9 @@ function PokemonNumber({ number, colorClasses }: PokemonNumberProps) {
         'text-white px-2 py-1 rounded-full',
         'bg-linear-to-br',
         colorClasses,
-        'text-center text-[12px] tracking-widest',
+        'text-center text-xs font-extrabold tracking-wide',
         'transition-colors duration-100 ease-linear',
-        'font-press-start shadow-sm leading-none',
+        'font-sans shadow-sm leading-none',
       )}
       style={{
         textShadow: '1px 1px 0px rgba(0,0,0,0.4)',

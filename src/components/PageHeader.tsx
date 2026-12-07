@@ -16,9 +16,15 @@ export function PageHeader({ title, className = '' }: PageHeaderProps) {
         ? 'Move List'
         : 'FireRed & LeafGreen Pokédex');
 
-  const isSubPage = Boolean(
-    title || location.pathname.includes('/locations') || location.pathname.includes('/moves')
-  );
+  const isLocations = location.pathname.includes('/locations');
+  const isMoves = location.pathname.includes('/moves');
+  const hasCustomTitle = Boolean(title);
+
+  const headerLogoSrc = isLocations
+    ? `${import.meta.env.BASE_URL}images/logo-locations.svg`
+    : isMoves
+      ? `${import.meta.env.BASE_URL}images/logo-moves.svg`
+      : `${import.meta.env.BASE_URL}images/logo-header.svg`;
 
   return (
     <div className={`flex items-center justify-between gap-2 ${className}`}>
@@ -27,7 +33,7 @@ export function PageHeader({ title, className = '' }: PageHeaderProps) {
           to='/'
           className='inline-flex items-center gap-2 sm:gap-3 max-w-full group'
         >
-          {isSubPage ? (
+          {hasCustomTitle ? (
             <>
               <img
                 src={`${import.meta.env.BASE_URL}images/logo.svg`}
@@ -47,9 +53,9 @@ export function PageHeader({ title, className = '' }: PageHeaderProps) {
             </>
           ) : (
             <img
-              src={`${import.meta.env.BASE_URL}images/logo-header.svg`}
+              src={headerLogoSrc}
               className='h-16 sm:h-[72px] md:h-20 w-auto max-w-full transition-transform group-hover:scale-[1.02]'
-              alt='FireRed & LeafGreen Pokédex'
+              alt={displayTitle}
             />
           )}
         </Link>

@@ -53,7 +53,7 @@ export const CompanionTrigger: React.FC<CompanionTriggerProps> = ({ className = 
       onClick={() => setIsOpen(true)}
       type='button'
       className={cn(
-        'w-10 h-10 flex items-center justify-center rounded-lg bg-white border-2 border-slate-300 hover:border-slate-400 hover:bg-slate-50 shadow-[2px_2px_0_0_rgba(203,213,225,1)] hover:translate-y-px hover:translate-x-px hover:shadow-[1px_1px_0_0_rgba(203,213,225,1)] active:translate-y-[2px] active:translate-x-[2px] active:shadow-none transition-all cursor-pointer group flex-shrink-0 relative',
+        'w-10 h-10 flex items-center justify-center rounded-full bg-white/95 ring-1 ring-[#15181D]/10 shadow-[0_2px_0_rgba(21,24,29,0.16)] hover:-translate-y-0.5 hover:shadow-[0_3px_0_rgba(21,24,29,0.2)] hover:bg-white active:translate-y-0 active:shadow-none transition-all cursor-pointer group flex-shrink-0 relative',
         className,
       )}
       title={

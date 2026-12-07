@@ -31,56 +31,62 @@ export default function PageViewToggle() {
   };
 
   return (
-    <div className='mb-6 flex gap-3 items-center font-press-start'>
+    <div className='mb-5 flex gap-3 items-center font-sans'>
       <div className='flex flex-col justify-center h-10'>
-        <div className='flex gap-2 w-full'>
+        <div className='flex gap-2.5 w-full'>
           <button
             type='button'
             onClick={() => handleToggle('pokemon')}
             className={cn(
-              'relative flex flex-1 items-center justify-center gap-2 px-3 py-2 text-[10px] uppercase font-semibold leading-none rounded-[10px] transition-all duration-100 ease-linear cursor-pointer',
-              'border-2 border-[#34925e] focus:outline-none focus:ring-2 focus:ring-[#34925e] focus:ring-offset-2',
-              'shadow-[2px_2px_0_0_rgba(52,146,94,0.3)] hover:-translate-y-0.5 hover:shadow-[2px_4px_0_0_rgba(52,146,94,0.3)]',
+              'relative flex items-center justify-start gap-2 pl-2 pr-4 py-1.5 text-xs sm:text-sm uppercase font-bold tracking-tight leading-none rounded-full transition-all duration-150 cursor-pointer whitespace-nowrap',
+              'focus:outline-none focus:ring-2 focus:ring-[#469C43]/50 focus:ring-offset-2',
+              'shadow-[0_2px_0_rgba(21,24,29,0.18)] ring-1 ring-[#15181D]/10 hover:-translate-y-0.5 hover:shadow-[0_3px_0_rgba(21,24,29,0.22)]',
               currentView === 'pokemon'
-                ? 'bg-[#34925e] text-white'
-                : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50',
+                ? 'bg-[#15181D] text-white'
+                : 'bg-white/95 text-slate-700 hover:text-[#15181D] hover:bg-white',
             )}
           >
             <img
               src={`${import.meta.env.BASE_URL}images/type/PokemonBall_.png`}
-              className='w-5 h-5'
+              className='w-6 h-6 sm:w-7 sm:h-7 object-contain flex-shrink-0'
             />
-            Pokemon
+            <span>Pokemon</span>
           </button>
           <button
             type='button'
             onClick={() => handleToggle('moves')}
             className={cn(
-              'relative flex flex-1 items-center justify-center gap-2 px-3 py-2 text-[10px] uppercase font-semibold leading-none rounded-[10px] transition-all duration-100 ease-linear cursor-pointer',
-              'border-2 border-[#34925e] focus:outline-none focus:ring-2 focus:ring-[#34925e] focus:ring-offset-2',
-              'shadow-[2px_2px_0_0_rgba(52,146,94,0.3)] hover:-translate-y-0.5 hover:shadow-[2px_4px_0_0_rgba(52,146,94,0.3)]',
+              'relative flex items-center justify-start gap-2 pl-2 pr-4 py-1.5 text-xs sm:text-sm uppercase font-bold tracking-tight leading-none rounded-full transition-all duration-150 cursor-pointer whitespace-nowrap',
+              'focus:outline-none focus:ring-2 focus:ring-[#469C43]/50 focus:ring-offset-2',
+              'shadow-[0_2px_0_rgba(21,24,29,0.18)] ring-1 ring-[#15181D]/10 hover:-translate-y-0.5 hover:shadow-[0_3px_0_rgba(21,24,29,0.22)]',
               currentView === 'moves'
-                ? 'bg-[#34925e] text-white'
-                : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50',
+                ? 'bg-[#15181D] text-white'
+                : 'bg-white/95 text-slate-700 hover:text-[#15181D] hover:bg-white',
             )}
           >
-            <img src={`${import.meta.env.BASE_URL}images/type/Move_.png`} className='w-4 h-4' />
-            Moves
+            <img
+              src={`${import.meta.env.BASE_URL}images/type/Move_.png`}
+              className='w-6 h-6 sm:w-7 sm:h-7 object-contain flex-shrink-0'
+            />
+            <span>Moves</span>
           </button>
           <button
             type='button'
             onClick={() => handleToggle('locations')}
             className={cn(
-              'relative flex flex-1 items-center justify-center gap-2 px-3 py-2 text-[10px] uppercase font-semibold leading-none rounded-[10px] transition-all duration-100 ease-linear cursor-pointer',
-              'border-2 border-[#34925e] focus:outline-none focus:ring-2 focus:ring-[#34925e] focus:ring-offset-2',
-              'shadow-[2px_2px_0_0_rgba(52,146,94,0.3)] hover:-translate-y-0.5 hover:shadow-[2px_4px_0_0_rgba(52,146,94,0.3)]',
+              'relative flex items-center justify-start gap-2 pl-2 pr-4 py-1.5 text-xs sm:text-sm uppercase font-bold tracking-tight leading-none rounded-full transition-all duration-150 cursor-pointer whitespace-nowrap',
+              'focus:outline-none focus:ring-2 focus:ring-[#469C43]/50 focus:ring-offset-2',
+              'shadow-[0_2px_0_rgba(21,24,29,0.18)] ring-1 ring-[#15181D]/10 hover:-translate-y-0.5 hover:shadow-[0_3px_0_rgba(21,24,29,0.22)]',
               currentView === 'locations'
-                ? 'bg-[#34925e] text-white'
-                : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50',
+                ? 'bg-[#15181D] text-white'
+                : 'bg-white/95 text-slate-700 hover:text-[#15181D] hover:bg-white',
             )}
           >
-            <img src={`${import.meta.env.BASE_URL}images/type/TownMap.png`} className='w-4 h-4' />
-            Locations
+            <img
+              src={`${import.meta.env.BASE_URL}images/type/TownMap.png`}
+              className='w-6 h-6 sm:w-7 sm:h-7 object-contain flex-shrink-0'
+            />
+            <span>Locations</span>
           </button>
         </div>
       </div>

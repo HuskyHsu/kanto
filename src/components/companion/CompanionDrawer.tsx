@@ -27,22 +27,22 @@ export const CompanionDrawer: React.FC = () => {
         className='absolute inset-0 bg-slate-900/15 backdrop-blur-[1px] transition-opacity animate-fade-in pointer-events-auto'
       />
 
-      {/* Retro Companion Drawer Panel */}
+      {/* Modern Geometric Companion Drawer Panel */}
       <div className='absolute inset-y-0 right-0 max-w-full flex pointer-events-auto'>
-        <div className='w-[220px] bg-[#f8fafc] shadow-2xl flex flex-col border-l-[3px] border-[#34925e] animate-slide-left'>
-          {/* Retro Header */}
-          <div className='px-3 py-2 bg-white border-b-2 border-slate-200 flex items-center justify-between shrink-0 relative pl-4 before:content-[""] before:absolute before:left-0 before:top-[18%] before:h-[64%] before:w-1.5 before:bg-[#e05038]'>
+        <div className='w-[236px] bg-[#F4FAF6] shadow-2xl flex flex-col border-l border-[#15181D]/10 animate-slide-left'>
+          {/* Header with FireRed-to-LeafGreen accent bar */}
+          <div className='px-3.5 py-2.5 bg-white/95 border-b border-[#15181D]/10 flex items-center justify-between shrink-0 relative pl-4 before:content-[""] before:absolute before:left-0 before:top-[20%] before:h-[60%] before:w-1 before:rounded-r-full before:bg-linear-to-b before:from-[#D63427] before:to-[#469C43]'>
             <div className='flex items-center gap-1.5'>
-              <h2 className='font-press-start text-[10px] text-slate-800 tracking-wide uppercase'>
+              <h2 className='font-sans text-xs font-black text-[#15181D] tracking-wide uppercase'>
                 COMPANION
               </h2>
             </div>
             <button
               onClick={() => setIsOpen(false)}
-              className='p-1 rounded-[6px] bg-white border-2 border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-600 shadow-[1px_1px_0_0_rgba(203,213,225,1)] active:translate-y-px active:shadow-none transition-all cursor-pointer'
+              className='w-7 h-7 flex items-center justify-center rounded-full bg-white ring-1 ring-[#15181D]/10 text-slate-600 hover:text-[#15181D] shadow-[0_2px_0_rgba(21,24,29,0.12)] hover:-translate-y-0.5 active:translate-y-0 active:shadow-none transition-all cursor-pointer'
               title='關閉 (ESC)'
             >
-              <X className='w-3.5 h-3.5 stroke-3' />
+              <X className='w-3.5 h-3.5 stroke-2.5' />
             </button>
           </div>
 

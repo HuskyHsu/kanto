@@ -43,7 +43,7 @@ export function TypeFilter({ selectedTypes, onTypeChange }: TypeFilterProps) {
 
   return (
     <div className='mb-4'>
-      <h2 className='-ml-2 text-sm font-semibold text-slate-700 mb-2 flex items-center font-press-start'>
+      <h2 className='-ml-1 text-sm sm:text-base font-extrabold tracking-tight text-[#15181D] mb-2 flex items-center gap-1 font-sans'>
         <img
           src={`${import.meta.env.BASE_URL}images/type/PokemonBall_.png`}
           className='w-10 h-10'
@@ -53,6 +53,7 @@ export function TypeFilter({ selectedTypes, onTypeChange }: TypeFilterProps) {
       <div className='grid grid-cols-9 md:grid-cols-18 lg:grid-cols-22 gap-2'>
         {POKEMON_TYPES.map((type) => {
           const isSelected = isAllSelected || selectedTypes.includes(type);
+          const isActivelySelected = !isAllSelected && selectedTypes.includes(type);
           const shouldFade =
             !isAllSelected && selectedTypes.length > 0 && !selectedTypes.includes(type);
 
@@ -63,11 +64,13 @@ export function TypeFilter({ selectedTypes, onTypeChange }: TypeFilterProps) {
                 alt={type}
                 onClick={() => handleTypeClick(type)}
                 className={`
-                flex flex-col w-8 h-8 mb-1 items-center rounded-lg transition-all duration-100
+                flex flex-col w-8 h-8 mb-1 items-center rounded-lg transition-all duration-150 cursor-pointer
                 ${
-                  isSelected
-                    ? 'border-blue-400 bg-blue-50 shadow-sm'
-                    : 'border-gray-200 bg-white hover:border-gray-300'
+                  isActivelySelected
+                    ? 'ring-2 ring-[#15181D] ring-offset-2 scale-105 shadow-md'
+                    : isSelected
+                      ? 'border-blue-400 bg-blue-50 shadow-sm'
+                      : 'border-gray-200 bg-white hover:border-gray-300'
                 }
                 ${shouldFade ? 'opacity-30' : 'opacity-100'}
                 hover:scale-105 active:scale-95

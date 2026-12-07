@@ -37,21 +37,21 @@ export default function LocationFilter({
   selectedVersion,
   onVersionChange,
 }: LocationFilterProps) {
-  const buttonStyle = (isSelected: boolean, activeColorClass = 'bg-[#34925e] text-white') =>
+  const buttonStyle = (isSelected: boolean, activeColorClass = 'bg-[#15181D] text-white') =>
     cn(
-      'relative px-3 py-2 text-[10px] uppercase font-semibold leading-none rounded-[10px] transition-all duration-100 ease-linear cursor-pointer font-press-start',
-      'border-2 border-[#34925e] focus:outline-none focus:ring-2 focus:ring-[#34925e] focus:ring-offset-2',
-      'shadow-[2px_2px_0_0_rgba(52,146,94,0.3)] hover:-translate-y-0.5 hover:shadow-[2px_4px_0_0_rgba(52,146,94,0.3)]',
+      'relative px-4 py-2 text-xs uppercase font-bold tracking-wide leading-none rounded-full transition-all duration-150 cursor-pointer font-sans',
+      'focus:outline-none focus:ring-2 focus:ring-[#469C43]/50 focus:ring-offset-2',
+      'shadow-[0_2px_0_rgba(21,24,29,0.18)] ring-1 ring-[#15181D]/10 hover:-translate-y-0.5 hover:shadow-[0_3px_0_rgba(21,24,29,0.22)]',
       isSelected
         ? activeColorClass
-        : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50',
+        : 'bg-white/95 text-slate-700 hover:text-[#15181D] hover:bg-white',
     );
 
   return (
     <div className='mb-6 space-y-4'>
       {/* Region Filter */}
       <div>
-        <h2 className='-ml-2 text-sm font-semibold text-slate-700 mb-2 flex items-center font-press-start'>
+        <h2 className='-ml-1 text-sm sm:text-base font-extrabold tracking-tight text-[#15181D] mb-2 flex items-center gap-1 font-sans'>
           <img
             src={`${import.meta.env.BASE_URL}images/type/TownMap.png`}
             className='w-10 h-10'
@@ -68,10 +68,10 @@ export default function LocationFilter({
               className={buttonStyle(
                 selectedRegion === opt.value,
                 opt.value === 'kanto'
-                  ? 'bg-linear-to-r from-red-600 to-green-600 text-white'
+                  ? 'bg-linear-to-r from-[#D63427] to-[#469C43] text-white'
                   : opt.value === 'sevii'
                     ? 'bg-linear-to-r from-[#FFDF00] via-[#C0C0C0] to-violet-600 text-white'
-                    : 'bg-[#34925e] text-white',
+                    : 'bg-[#15181D] text-white',
               )}
             >
               {opt.label}
@@ -82,7 +82,7 @@ export default function LocationFilter({
 
       {/* Category Filter */}
       <div>
-        <h2 className='-ml-2 text-sm font-semibold text-slate-700 mb-2 flex items-center font-press-start'>
+        <h2 className='-ml-1 text-sm sm:text-base font-extrabold tracking-tight text-[#15181D] mb-2 flex items-center gap-1 font-sans'>
           <img
             src={`${import.meta.env.BASE_URL}images/type/TownMap.png`}
             className='w-10 h-10'
@@ -106,7 +106,7 @@ export default function LocationFilter({
 
       {/* Version Filter */}
       <div>
-        <h2 className='-ml-2 text-sm font-semibold text-slate-700 mb-2 flex items-center font-press-start'>
+        <h2 className='-ml-1 text-sm sm:text-base font-extrabold tracking-tight text-[#15181D] mb-2 flex items-center gap-1 font-sans'>
           <img
             src={`${import.meta.env.BASE_URL}images/type/TownMap.png`}
             className='w-10 h-10'
