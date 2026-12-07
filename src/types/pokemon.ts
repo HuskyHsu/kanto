@@ -65,8 +65,15 @@ export interface EvolutionNode {
   to?: EvolutionNode[];
 }
 
+export interface HeldItem {
+  id: number;
+  name: LanguageName;
+  rarity: number;
+}
+
 export interface DetailedPokemon extends Pokemon {
   genderRate: number;
+  heldItems?: HeldItem[];
   levelUpMoves: LevelUpMove[];
   TMMoves: TMMove[];
   HTMMoves: TMMove[];

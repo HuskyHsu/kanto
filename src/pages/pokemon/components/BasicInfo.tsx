@@ -28,6 +28,7 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
   const isGenderless = pokemon.genderRate === -1;
   const [maleRate, femaleRate] =
     genderRatioMap[pokemon.genderRate as keyof typeof genderRatioMap] || [50, 50];
+  const hasHeldItems = Boolean(pokemon.heldItems && pokemon.heldItems.length > 0);
 
   return (
     <Card className='border-0 ring-1 ring-[#15181D]/10 rounded-2xl bg-white/95 shadow-[0_3px_0_rgba(21,24,29,0.12)]'>
@@ -158,9 +159,14 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
               </div>
             </div>
 
-            {/* 3 Data Tiles: 2 columns on mobile, 3 columns on desktop */}
-            <div className='grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3'>
-              {/* Tile 1: Abilities (full row on mobile) */}
+            {/* Data Tiles: 2x2 grid when held items exist, 3-column row otherwise */}
+            <div
+              className={cn(
+                'grid grid-cols-2 gap-2.5 sm:gap-3',
+                hasHeldItems ? 'sm:grid-cols-2' : 'sm:grid-cols-3',
+              )}
+            >
+              {/* Tile 1: Abilities */}
               <div className='col-span-2 sm:col-span-1 bg-slate-50/90 ring-1 ring-[#15181D]/8 rounded-xl p-2.5 sm:p-3 flex flex-col justify-start gap-2'>
                 <span className='text-[11px] font-sans font-bold uppercase text-slate-500 text-center sm:text-left'>
                   Abilities
@@ -191,7 +197,7 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
                 </div>
               </div>
 
-              {/* Tile 2: Gender Ratio (half row on mobile) */}
+              {/* Tile 2: Gender Ratio */}
               <div className='col-span-1 bg-slate-50/90 ring-1 ring-[#15181D]/8 rounded-xl p-2.5 sm:p-3 flex flex-col justify-start gap-2'>
                 <span className='text-[11px] font-sans font-bold uppercase text-slate-500 text-center sm:text-left'>
                   Gender Ratio
@@ -214,7 +220,7 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
                 )}
               </div>
 
-              {/* Tile 3: Egg Groups (half row on mobile) */}
+              {/* Tile 3: Egg Groups */}
               <div className='col-span-1 bg-slate-50/90 ring-1 ring-[#15181D]/8 rounded-xl p-2.5 sm:p-3 flex flex-col justify-start gap-2'>
                 <span className='text-[11px] font-sans font-bold uppercase text-slate-500 text-center sm:text-left'>
                   Egg Groups
@@ -233,6 +239,47 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
                   ))}
                 </div>
               </div>
+
+              {/* Tile 4: Wild Held Items (FRLG) */}
+              {hasHeldItems && (
+                <div className='col-span-2 sm:col-span-1 bg-slate-50/90 ring-1 ring-[#15181D]/8 rounded-xl p-2.5 sm:p-3 flex flex-col justify-start gap-2'>
+                  <span className='text-[11px] font-sans font-bold uppercase text-slate-500 text-center sm:text-left'>
+                    Wild Held Items
+                  </span>
+                  <div className='flex flex-wrap gap-1.5 justify-center sm:justify-start'>
+                    {pokemon.heldItems!.map((item) => {
+                      const subName = displayLanguage === 'en' ? item.name.en : item.name.ja;
+                      return (
+                        <a
+                          key={item.id}
+                          href={`https://wiki.52poke.com/zh-hant/${item.name.zh}`}
+                          target='_blank'
+                          rel='noreferrer'
+                          className='inline-flex items-center gap-1 text-xs text-blue-700 bg-white hover:bg-blue-50 px-2 py-0.5 sm:py-1 rounded border border-slate-200 font-medium transition-colors'
+                        >
+                          <img
+                            src={`${import.meta.env.BASE_URL}images/item/${item.id}.png`}
+                            alt={item.name.zh}
+                            className='w-4 h-4 object-contain shrink-0 [image-rendering:pixelated]'
+                          />
+                          <span className='underline'>{item.name.zh}</span>
+                          <span
+                            className={cn(
+                              'text-[10px] text-slate-400 no-underline',
+                              displayLanguage === 'ja' && 'font-pixel-jp',
+                            )}
+                          >
+                            ({subName})
+                          </span>
+                          <span className='font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 no-underline'>
+                            {item.rarity}%
+                          </span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

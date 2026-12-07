@@ -493,6 +493,23 @@ const processPokemon = async (pid) => {
     }
   }
 
+  const heldItems = [];
+  for (const h of pokemonData.held_items || []) {
+    const fr = h.version_details.find((v) => v.version.name === 'firered');
+    const lg = h.version_details.find((v) => v.version.name === 'leafgreen');
+    const detail = fr || lg;
+    if (!detail) continue;
+
+    const itemId = Number(h.item.url.split('/').filter(Boolean).at(-1));
+    const itemNames = await getItemName(h.item.url);
+    heldItems.push({
+      id: itemId,
+      name: itemNames,
+      rarity: detail.rarity,
+    });
+  }
+  heldItems.sort((a, b) => b.rarity - a.rarity || a.id - b.id);
+
   const pm = {
     pid,
     name: species.name,
@@ -503,6 +520,7 @@ const processPokemon = async (pid) => {
     ev: stats.ev,
     latest: isLatest,
     genderRate: species.genderRate,
+    ...(heldItems.length > 0 ? { heldItems } : {}),
     evolution: evolutionInfo,
     ...moveMap,
   };
