@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 96" width="100%" fill="none">
+  <rect width="840" height="96" rx="14" fill="#F4FAF6" stroke="#15181D" stroke-width="2"/>
+
+  <!-- TM Disc Icon -->
+  <g transform="translate(26, 18)">
+    <circle cx="30" cy="30" r="26" fill="#F6C945" stroke="#15181D" stroke-width="2.2"/>
+    <circle cx="30" cy="30" r="9" fill="#FFFFFF" stroke="#15181D" stroke-width="2"/>
+    <circle cx="30" cy="30" r="3" fill="#15181D"/>
+    <path d="M 16 18 A 18 18 0 0 1 30 12" stroke="#FFFFFF" stroke-width="2.2"/>
+  </g>
+
+  <text x="104" y="38" fill="#15181D" font-size="14" font-weight="800" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">
+    挑出最多 6 個招式（如：衝浪 + 閃光 + 怪力），立刻反查共同學習寶可夢！
+  </text>
+  <g transform="translate(104, 50)" font-size="11.5" font-weight="700" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">
+    <rect x="0" y="0" width="104" height="24" rx="12" fill="#FFFFFF" stroke="#15181D" stroke-width="1.5"/>
+    <text x="14" y="16" fill="#15181D">物理 / 特殊分類</text>
+    <rect x="112" y="0" width="108" height="24" rx="12" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+    <text x="124" y="16" fill="#15181D">TM / HM 快速篩選</text>
+    <rect x="228" y="0" width="118" height="24" rx="12" fill="#E8F6ED" stroke="#469C43" stroke-width="1.5"/>
+    <text x="240" y="16" fill="#15181D">✓ 6 招交集反查</text>
+  </g>
+
+  <!-- Ditto (Image 3 bottom-middle pose: triangular worried Ditto with sweat drops 💦!) -->
+  <g transform="translate(726, 14)">
+    <path d="M 28 18
+             C 34 14, 38 20, 42 20
+             C 46 20, 50 14, 56 18
+             C 66 28, 74 52, 74 62
+             C 74 70, 58 72, 42 72
+             C 26 72, 10 70, 10 62
+             C 10 52, 18 28, 28 18 Z"
+          fill="#BA96DC" stroke="#452D63" stroke-width="2"/>
+    <!-- Worried eyebrows & wavy mouth -->
+    <line x1="30" y1="29" x2="36" y2="27" stroke="#452D63" stroke-width="1.5"/>
+    <line x1="54" y1="29" x2="48" y2="27" stroke="#452D63" stroke-width="1.5"/>
+    <circle cx="34" cy="34" r="1.8" fill="#15181D"/>
+    <circle cx="50" cy="34" r="1.8" fill="#15181D"/>
+    <path d="M 32 42 Q 37 45 42 42 Q 47 45 52 42" stroke="#452D63" stroke-width="1.7" fill="none"/>
+    <!-- Sweat drops -->
+    <path d="M 80 34 C 84 34, 88 38, 84 42 C 81 44, 77 38, 80 34 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="1.2"/>
+    <path d="M 82 48 C 86 48, 90 52, 86 56 C 83 58, 79 52, 82 48 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="1.2"/>
+  </g>
+</svg>

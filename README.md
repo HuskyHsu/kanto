@@ -1,311 +1,127 @@
-# Kanto Pokédex
+# 🔴🟢 FireRed & LeafGreen Pokédex｜關都冒險隨身圖鑑
 
-A modern, responsive Pokédex web application built with React, TypeScript, and Vite, featuring comprehensive Pokémon data from Pokémon Legends: Z-A with multi-language support.
+<p align="center">
+  <img src="doc/illustrations/hero-pokedex.svg" alt="FireRed & LeafGreen Pokédex 歡迎插圖（藏有百變怪）" width="100%" />
+</p>
 
-## 🏗️ Architecture Overview
+為 **《寶可夢 火紅／葉綠》** 訓練家打造的隨身網頁圖鑑。無論是在電腦前規劃隊伍，還是拿著手機邊玩邊查，都能快速找到需要的情報。
 
-### Tech Stack
+---
 
-- **Frontend Framework**: React 19.1.1 with TypeScript
-- **Build Tool**: Vite 7.1.7
-- **Routing**: React Router DOM 7.9.5
-- **Styling**: Tailwind CSS 4.1.16
-- **UI Components**: Radix UI primitives
-- **Icons**: Lucide React
-- **State Management**: React Context API
-- **PWA Support**: Service Worker with offline capabilities
+## 🗺️ 冒險功能導覽
 
-### Project Structure
+<p align="center">
+  <img src="doc/illustrations/adventure-map.svg" alt="關都冒險功能路線圖" width="100%" />
+</p>
 
-```
-src/
-├── components/           # Reusable UI components
-│   ├── pokemon/         # Pokemon-specific components
-│   ├── ui/              # Generic UI components
-│   └── icon/            # Icon components
-├── contexts/            # React Context providers
-│   └── PokemonContext.tsx
-├── hooks/               # Custom React hooks
-│   ├── usePokemonData.ts
-│   ├── usePokemonFilter.ts
-│   ├── useShinyToggle.ts
-│   └── useUrlParams.ts
-├── layouts/             # Layout components
-│   └── MainLayout.tsx
-├── lib/                 # Utility libraries
-│   ├── constants/       # Application constants
-│   └── utils/           # Helper functions
-├── pages/               # Page components
-│   ├── home/            # Home page with Pokemon grid
-│   └── pokemon/         # Pokemon detail pages
-├── services/            # API services
-│   └── pokemonService.ts
-├── types/               # TypeScript type definitions
-│   └── pokemon.ts
-└── utils/               # Utility functions
-```
+---
 
-### Data Architecture
+## 📕 1. 寶可夢圖鑑與即時篩選
 
-#### Data Sources
+<p align="center">
+  <img src="doc/illustrations/section-pokedex.svg" alt="寶可夢圖鑑與即時篩選插圖" width="100%" />
+</p>
 
-- **Static JSON Files**: Pre-processed Pokemon data stored in `public/data/`
-- **Base Pokemon List**: `base_pm_list_101.json` contains all Pokemon with basic info
-- **Detailed Pokemon Data**: Individual JSON files in `public/data/pm/` for detailed information
-- **Multi-language Support**: Data includes Chinese (zh), Japanese (ja), and English (en) names
+- **三大圖鑑一鍵切換**：支援 **關都（Kanto）**、**城都（Johto）** 與 **豐緣（Hoenn）** 圖鑑視角。
+- **多條件直覺篩選**：可用名稱、編號或特性搜尋，也能點選多種屬性圖示交叉篩選。
+- **訓練家實用開關**：
+  - **Shiny**：一鍵切換所有卡片為異色（色違）外觀。
+  - **Final Form**：只看最終進化型態，挑選主力更省時。
+  - **Ability / EV**：直接在卡片上顯示特性，或顯示擊敗後可獲得的努力值（並支援依單項努力值篩選練功對象）。
 
-#### Data Processing Pipeline
+| 電腦版 (`1440×900`) | 手機版 (`390×844`) |
+| :---: | :---: |
+| <img src="doc/screenshots/home-desktop.png" alt="首頁圖鑑 - 電腦版" width="600" /> | <img src="doc/screenshots/home-mobile.png" alt="首頁圖鑑 - 手機版" width="220" /> |
 
-The `scripts/` directory contains ETL (Extract, Transform, Load) processes:
+---
 
-- **ETL.js**: Main data processing pipeline
-- **pokemonDataParser.js**: Parses raw Pokemon data files
-- **mergeData.js**: Merges multi-language data sources
-- **convertSpecies.js**: Converts species names across languages
-- **convertMoves.js**: Processes move data with multi-language support
-- **convertAbilities.js**: Handles ability name conversions
-- **copyPokemonIcons.js**: Manages Pokemon icon assets
+## 🔍 2. 寶可夢詳細檔案
 
-### Component Architecture
+<p align="center">
+  <img src="doc/illustrations/section-detail.svg" alt="寶可夢詳細檔案插圖" width="100%" />
+</p>
 
-#### State Management
+點進任一隻寶可夢，就能查看完整的育成與對戰情報：
 
-- **PokemonContext**: Global state management for Pokemon data
-- **Custom Hooks**: Encapsulate specific functionality
-  - `usePokemonData`: Manages Pokemon data fetching and loading states
-  - `usePokemonFilter`: Handles filtering logic (type, search, zone, final form)
-  - `useShinyToggle`: Manages shiny Pokemon display toggle
-  - `useUrlParams`: Synchronizes filter state with URL parameters
+- **雙外觀對照與多語系名稱**：同時並列一般與色違圖樣，並標示中、英、日文名稱與性別比例、蛋群、特性。
+- **屬性相剋一覽**：清楚列出 `4x`、`2x`、`0.5x`、`0.25x` 與 `0x` 的受擊倍率，對戰前一眼掌握弱點與抗性。
+- **能力值試算與種族值**：檢視六項能力種族值，並可搭配等級、性格、個體值與努力值即時推算實際數值。
+- **完整招式與進化鏈**：收錄升級招式、招式機（TM/HM）、蛋招式與教學招式（含進化前限定招式提示），點擊進化鏈節點可直接切換查看前後進化型態。
+- **出沒地點紀錄**：直接顯示該寶可夢在火紅／葉綠各區域的出現方式與遭遇率。
 
-#### Key Components
+| 電腦版 (`1440×900`) | 手機版 (`390×844`) |
+| :---: | :---: |
+| <img src="doc/screenshots/pokemon-detail-desktop.png" alt="寶可夢詳細頁 - 電腦版" width="600" /> | <img src="doc/screenshots/pokemon-detail-mobile.png" alt="寶可夢詳細頁 - 手機版" width="220" /> |
 
-**Home Page (`src/pages/home/`)**
+---
 
-- Pokemon grid display with responsive layout
-- Advanced filtering system:
-  - Search by name or ID
-  - Type-based filtering (supports multiple types)
-  - Zone-based filtering
-  - Final evolution form toggle
-  - Shiny/normal sprite toggle
-- Real-time filtering with URL parameter synchronization
+## 🎒 3. 隨行夥伴與草叢雷達（Companion）
 
-**Pokemon Detail Page (`src/pages/pokemon/`)**
+<p align="center">
+  <img src="doc/illustrations/section-companion.svg" alt="隨行夥伴與草叢雷達插圖" width="100%" />
+</p>
 
-- Comprehensive Pokemon information display
-- Navigation between Pokemon
-- Sections include:
-  - Basic information (stats, types, abilities)
-  - Move sets (level-up moves, TM moves)
-  - Evolution tree with interactive navigation
-  - Type effectiveness chart
+無論逛到哪一頁，點擊右上角的 **精靈球按鈕** 就能叫出隨行夥伴抽屜：
 
-#### Filtering System
+- **冒險隊伍管理**：把正在培育或打算收服的寶可夢加入清單，隨時檢視隊伍成員與屬性配置。
+- **即時遭遇雷達**：直接切換目前的道路或洞窟，篩選「全部 / 火紅 / 葉綠」版本，馬上確認該地點會出現哪些野生寶可夢與各自機率。
 
-The application features a sophisticated filtering system:
+| 電腦版 (`1440×900`) | 手機版 (`390×844`) |
+| :---: | :---: |
+| <img src="doc/screenshots/companion-desktop.png" alt="隨行夥伴抽屜 - 電腦版" width="600" /> | <img src="doc/screenshots/companion-mobile.png" alt="隨行夥伴抽屜 - 手機版" width="220" /> |
 
-```typescript
-// Multi-criteria filtering with performance optimization
-const filteredPokemonList = useMemo(() => {
-  let result = pokemonList;
+---
 
-  // Final form filter
-  if (isFinalFormOnly) {
-    result = getFinalFormPokemon(result);
-  }
+## 💿 4. 招式圖鑑與「共同學習」交集查詢
 
-  // Keyword search (name, altForm, lumioseId)
-  if (searchKeyword.trim()) {
-    result = result.filter((pokemon) => keywordMatches(pokemon, searchKeyword));
-  }
+<p align="center">
+  <img src="doc/illustrations/section-moves.svg" alt="招式圖鑑與共同學習查詢插圖" width="100%" />
+</p>
 
-  // Type filtering (supports multiple types)
-  if (selectedTypes.length > 0) {
-    result = result.filter((pokemon) => typeMatches(pokemon.type, selectedTypes));
-  }
+- **多維度篩選**：可依招式屬性（並標註第三世代的物理／特殊屬性分類）、招式類型（物理 / 特殊 / 變化），或切換 **TM 開關** 快速瀏覽所有招式機與秘傳機。
+- **關鍵字支援**：支援中、日、英文名稱與 `TM` / `HM` 編號搜尋（例如輸入 `TM24` 或 `HM01`）。
+- **交集反查超方便**：勾選 1～6 個招式，上方會即時列出「同時能學會這些招式」的所有寶可夢，找交通工具寵或配招交集特別實用。
 
-  // Zone filtering
-  if (selectedZone.trim()) {
-    result = result.filter((pokemon) => zoneMatches(pokemon, selectedZone));
-  }
+| 電腦版 (`1440×900`) | 手機版 (`390×844`) |
+| :---: | :---: |
+| <img src="doc/screenshots/moves-desktop.png" alt="招式圖鑑 - 電腦版" width="600" /> | <img src="doc/screenshots/moves-mobile.png" alt="招式圖鑑 - 手機版" width="220" /> |
 
-  return result;
-}, [pokemonList, selectedTypes, searchKeyword, selectedZone, isFinalFormOnly]);
-```
+---
 
-### Performance Optimizations
+## 🧭 5. 關都與七之島地圖出沒查詢
 
-- **Memoization**: Extensive use of `useMemo` and `useCallback` for expensive operations
-- **Component Memoization**: `memo()` wrapper for Pokemon grid to prevent unnecessary re-renders
-- **Lazy Loading**: Pokemon detail data loaded on-demand
-- **URL State Synchronization**: Filter states persist across page refreshes
+<p align="center">
+  <img src="doc/illustrations/section-locations.svg" alt="關都與七之島地圖出沒查詢插圖" width="100%" />
+</p>
 
-### PWA Features
+- **地點分類瀏覽**：涵蓋城鎮／水域、道路／水路、洞窟／迷宮與特殊場所。
+- **版本差異過濾**：可單獨篩選 **火紅限定** 或 **葉綠限定** 的出沒寶可夢，再也不用對照兩份攻略表。
+- **雙向查詢**：找地點看野生寶可夢，或輸入寶可夢名稱反查所有出沒草叢、水面與釣竿點。
 
-- **Service Worker**: Offline functionality and caching
-- **Manifest**: App installation support
-- **Responsive Design**: Mobile-first approach with adaptive layouts
-- **Performance**: Optimized loading and rendering
+| 電腦版 (`1440×900`) | 手機版 (`390×844`) |
+| :---: | :---: |
+| <img src="doc/screenshots/locations-desktop.png" alt="地點圖鑑 - 電腦版" width="600" /> | <img src="doc/screenshots/locations-mobile.png" alt="地點圖鑑 - 手機版" width="220" /> |
 
-### Analytics Integration
+---
 
-- **Google Analytics**: Page view and custom event tracking
-- **Custom Events**: Pokemon detail views, navigation patterns, filter usage
-- **Performance Monitoring**: User interaction tracking
+## 📱 6. 跨裝置體驗與離線安裝
 
-### Development Workflow
+- **📱 安裝成桌面 / 手機 App**：可將圖鑑安裝到電腦桌面或手機主畫面，開啟時就像原生 App 一樣乾淨，且支援離線瀏覽。
+- **🌐 即時語言切換**：右上角可一鍵切換顯示語言偏好，輕鬆對照中文、日文與英文資料。
+- **🔗 分享目前畫面**：點擊分享按鈕即可複製當前篩選或寶可夢頁面連結給朋友。
 
-#### Build Process
+---
+
+## 📸 更新本頁截圖（選用）
+
+若日後調整了介面想重新產生電腦版（`1440×900`）與手機版（`390×844`）截圖，只需執行：
 
 ```bash
-npm run dev      # Development server with HMR
-npm run build    # Production build with TypeScript compilation
-npm run preview  # Preview production build
-npm run lint     # ESLint code quality checks
+npm run screenshot
 ```
 
-#### Data Processing
+也可指定只重拍特定頁面（例如只重拍首頁與招式頁）：
 
 ```bash
-cd scripts
-./run.sh         # Execute complete ETL pipeline
+node scripts/screenshot.mjs --only=home,moves
 ```
-
-### Type Safety
-
-Comprehensive TypeScript definitions ensure type safety across the application:
-
-```typescript
-interface Pokemon {
-  pid: number;
-  lumioseId: number;
-  link: string;
-  name: PokemonName;
-  base: [number, number, number, number, number, number];
-  ev: [number, number, number, number, number, number];
-  type: string[];
-  source: string;
-  latest: boolean;
-  altForm?: string;
-  zone?: Zone[];
-}
-```
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js (version specified in `.nvmrc`)
-- npm or yarn package manager
-
-### Installation
-
-```bash
-# Clone the repository
-git clone <repository-url>
-cd kanto
-
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
-```
-
-### Building for Production
-
-```bash
-# Build the application
-npm run build
-
-# Preview the production build
-npm run preview
-```
-
-## 📱 Features
-
-### Home Page - Pokemon Grid & Filtering
-
-|                                                                                                           Home Page Overview                                                                                                           |                                                                                                     Advanced Filtering                                                                                                     |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|                                                                                                 ![Home Page Overview](doc/Home-1.png)                                                                                                  |                                                                                           ![Advanced Filtering](doc/Home-2.png)                                                                                            |
-| **Main Interface Features:**<br/>• Search by name, ID, or alternative forms<br/>• Multi-select type filtering with visual badges<br/>• Zone-based Pokemon filtering<br/>• Shiny/normal sprite toggle<br/>• Final evolution form toggle | **Advanced Filtering Capabilities:**<br/>• Multi-type selection combinations<br/>• Real-time filtering with smooth animations<br/>• URL state persistence for shareable views<br/>• Responsive grid layout for all devices |
-
-### Pokemon Detail Pages
-
-<table>
-<tr>
-<th width="50%">Basic Information & Stats</th>
-<th width="50%">IV/EV Calculator & Stats</th>
-</tr>
-<tr>
-<td width="50%" align="center">
-<img src="doc/Pokemon-1.png" alt="Pokemon Basic Information" />
-<br/>
-<strong>Comprehensive Pokemon Data:</strong><br/>
-• Multi-language names (Chinese, Japanese, English)<br/>
-• Interactive base stats visualization<br/>
-• Type information with effectiveness<br/>
-• Physical characteristics (height, weight, catch rate)
-</td>
-<td width="50%" align="center">
-<img src="doc/Pokemon-2.png" alt="IV/EV Calculator & Stats" />
-<br/>
-<strong>Advanced Stats Calculator:</strong><br/>
-• Individual Values (IV) calculator and display<br/>
-• Effort Values (EV) tracking and optimization<br/>
-• Real-time stat calculations<br/>
-• Competitive battle optimization
-</td>
-</tr>
-</table>
-
-<table>
-<tr>
-<th width="50%">Moves & Abilities</th>
-<th width="50%">Evolution Tree</th>
-</tr>
-<tr>
-<td width="50%" align="center">
-<img src="doc/Pokemon-3.png" alt="Pokemon Moves & Abilities" />
-<br/>
-<strong>Detailed Move Information:</strong><br/>
-• Level-up moves with power and cooldown data<br/>
-• TM compatibility with move categories<br/>
-• Alpha moves with special descriptions<br/>
-• Move classifications (Physical, Special, Status)
-</td>
-<td width="50%" align="center">
-<img src="doc/Pokemon-4.png" alt="Pokemon Evolution Tree" />
-<br/>
-<strong>Interactive Evolution System:</strong><br/>
-• Visual evolution chain representation<br/>
-• Level requirements and special conditions<br/>
-• Click-to-navigate between evolution forms<br/>
-• Support for regional variants and mega evolutions
-</td>
-</tr>
-</table>
-
-### PWA (Progressive Web App) Support
-
-|                                                                                                 Desktop App Experience                                                                                                  |
-| :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|                                                                                            ![PWA Desktop App](doc/PWA-1.gif)                                                                                            |
-| **Native App Experience:**<br/>• Install directly to desktop from browser<br/>• Standalone window without browser UI<br/>• Offline functionality with cached data<br/>• Native app-like performance and user experience |
-
-The Kanto Pokédex can be installed as a Progressive Web App (PWA), providing a native app experience on desktop and mobile devices. Once installed, the app launches in its own window without browser navigation elements, offering seamless offline access to your Pokémon data.
-
-### Core Features
-
-- **Comprehensive Pokemon Database**: Complete Pokemon data with multi-language support
-- **Advanced Search & Filtering**: Search by name, ID, type, zone, and evolution status
-- **Interactive Pokemon Details**: Detailed stats, moves, abilities, and evolution trees
-- **Responsive Design**: Optimized for desktop, tablet, and mobile devices
-- **PWA Support**: Install as a native app with offline functionality
-- **Shiny Pokemon Toggle**: Switch between normal and shiny sprites
-- **Multi-language Support**: Chinese, Japanese, and English names
-- **Real-time Filtering**: Instant results with URL state persistence
-- **Evolution Navigation**: Interactive evolution tree with direct navigation
-- **Type Effectiveness**: Visual type matchup charts
-- **Performance Optimized**: Fast loading and smooth interactions

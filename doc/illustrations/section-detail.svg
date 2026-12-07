@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 96" width="100%" fill="none">
+  <rect width="840" height="96" rx="14" fill="#F4FAF6" stroke="#15181D" stroke-width="2"/>
+
+  <!-- Pokédex Profile Card Icon -->
+  <g transform="translate(24, 16)">
+    <rect width="62" height="64" rx="10" fill="#FFFFFF" stroke="#15181D" stroke-width="2"/>
+    <circle cx="18" cy="20" r="8" fill="#D63427" stroke="#15181D" stroke-width="1.6"/>
+    <path d="M 10 20 L 26 20" stroke="#15181D" stroke-width="1.6"/>
+    <circle cx="18" cy="20" r="2.5" fill="#FFFFFF" stroke="#15181D" stroke-width="1.2"/>
+    <rect x="31" y="16" width="22" height="6" rx="3" fill="#15181D"/>
+    <rect x="10" y="34" width="42" height="5" rx="2.5" fill="#E2E8F0"/>
+    <rect x="10" y="34" width="32" height="5" rx="2.5" fill="#469C43"/>
+    <rect x="10" y="43" width="42" height="5" rx="2.5" fill="#E2E8F0"/>
+    <rect x="10" y="43" width="38" height="5" rx="2.5" fill="#D63427"/>
+    <rect x="10" y="52" width="42" height="5" rx="2.5" fill="#E2E8F0"/>
+    <rect x="10" y="52" width="26" height="5" rx="2.5" fill="#F6C945"/>
+  </g>
+
+  <text x="104" y="38" fill="#15181D" font-size="14" font-weight="800" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">
+    ◀ 上一隻 ｜ #006 噴火龍 Charizard リザードン ｜ 下一隻 ▶
+  </text>
+  <g transform="translate(104, 50)" font-size="11.5" font-weight="700" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">
+    <rect x="0" y="0" width="94" height="24" rx="12" fill="#FFFFFF" stroke="#15181D" stroke-width="1.5"/>
+    <text x="13" y="16" fill="#15181D">✨ 雙外觀對照</text>
+    <rect x="102" y="0" width="112" height="24" rx="12" fill="#FFE8E6" stroke="#D63427" stroke-width="1.5"/>
+    <text x="114" y="16" fill="#D63427">4x / 2x 相剋倍率</text>
+    <rect x="222" y="0" width="98" height="24" rx="12" fill="#FFFFFF" stroke="#15181D" stroke-width="1.5"/>
+    <text x="234" y="16" fill="#15181D">能力值試算</text>
+    <rect x="328" y="0" width="98" height="24" rx="12" fill="#FFFFFF" stroke="#15181D" stroke-width="1.5"/>
+    <text x="340" y="16" fill="#15181D">進化路線樹</text>
+  </g>
+
+  <!-- Ditto (Image 3 top-left pose: clean single rounded left arm + waving right arm) -->
+  <g transform="translate(730, 10)">
+    <path d="M 8 14 L 11 20 L 17 23 L 11 26 L 8 32 L 5 26 L -1 23 L 5 20 Z" fill="#F6C945" stroke="#15181D" stroke-width="1.2"/>
+    <path d="M 24 32
+             C 30 24, 38 24, 42 27
+             C 46 24, 52 24, 56 28
+             C 62 26, 64 14, 70 12
+             C 76 10, 80 18, 74 28
+             C 70 38, 66 48, 66 56
+             C 72 64, 66 74, 52 72
+             C 42 70, 36 72, 26 72
+             C 16 72, 16 62, 22 54
+             C 10 52, 10 38, 24 32 Z"
+          fill="#BA96DC" stroke="#452D63" stroke-width="2"/>
+    <circle cx="36" cy="38" r="1.9" fill="#15181D"/>
+    <circle cx="52" cy="38" r="1.9" fill="#15181D"/>
+    <path d="M 33 45 Q 40 48 44 44 Q 48 48 55 45" stroke="#452D63" stroke-width="1.7" fill="none"/>
+  </g>
+</svg>

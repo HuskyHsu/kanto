@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 240" width="100%" fill="none">
+  <rect width="840" height="240" rx="16" fill="#F4FAF6" stroke="#15181D" stroke-width="2.2"/>
+
+  <!-- Start Node: Pallet Town -->
+  <g transform="translate(26, 68)">
+    <rect width="128" height="68" rx="14" fill="#FFFFFF" stroke="#15181D" stroke-width="2.2"/>
+    <circle cx="24" cy="24" r="8" fill="#D63427" stroke="#15181D" stroke-width="1.8"/>
+    <text x="40" y="29" fill="#15181D" font-size="13.5" font-weight="800" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">真新鎮出發</text>
+    <text x="16" y="51" fill="#64748B" font-size="11.5" font-weight="600" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">打開冒險圖鑑</text>
+  </g>
+
+  <!-- Connector Paths -->
+  <path d="M 154 102 L 200 102" stroke="#15181D" stroke-width="2.2"/>
+  <path d="M 200 42 L 200 198" stroke="#15181D" stroke-width="2.2"/>
+  <path d="M 200 42 L 244 42" stroke="#15181D" stroke-width="2.2"/>
+  <path d="M 200 94 L 244 94" stroke="#15181D" stroke-width="2.2"/>
+  <path d="M 200 146 L 244 146" stroke="#15181D" stroke-width="2.2"/>
+  <path d="M 200 198 L 244 198" stroke="#15181D" stroke-width="2.2"/>
+
+  <!-- Branch 1: Pokédex -> Detail -->
+  <g transform="translate(244, 21)">
+    <rect width="236" height="42" rx="10" fill="#FFFFFF" stroke="#15181D" stroke-width="2"/>
+    <circle cx="20" cy="21" r="7" fill="#D63427" stroke="#15181D" stroke-width="1.6"/>
+    <text x="35" y="26" fill="#15181D" font-size="13" font-weight="800" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">寶可夢圖鑑 · 篩選與色違</text>
+  </g>
+  <path d="M 480 42 L 516 42" stroke="#15181D" stroke-width="2" stroke-dasharray="4 3"/>
+  <g transform="translate(516, 21)">
+    <rect width="294" height="42" rx="10" fill="#E8F6ED" stroke="#469C43" stroke-width="2"/>
+    <text x="16" y="26" fill="#15181D" font-size="12.5" font-weight="700" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">詳細檔案：種族值 · 相剋 · 招式 · 進化</text>
+  </g>
+
+  <!-- Branch 2: Moves -->
+  <g transform="translate(244, 73)">
+    <rect width="566" height="42" rx="10" fill="#FFFFFF" stroke="#15181D" stroke-width="2"/>
+    <circle cx="20" cy="21" r="7" fill="#F6C945" stroke="#15181D" stroke-width="1.6"/>
+    <text x="35" y="26" fill="#15181D" font-size="13" font-weight="800" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">招式圖鑑 · 威力 / 命中、TM/HM 編號、最多 6 招共同學習查詢</text>
+  </g>
+
+  <!-- Branch 3: Locations -->
+  <g transform="translate(244, 125)">
+    <rect width="566" height="42" rx="10" fill="#FFFFFF" stroke="#15181D" stroke-width="2"/>
+    <circle cx="20" cy="21" r="7" fill="#469C43" stroke="#15181D" stroke-width="1.6"/>
+    <text x="35" y="26" fill="#15181D" font-size="13" font-weight="800" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">地圖出沒 · 依關都 / 七之島、火紅 / 葉綠版本反查草叢與釣點</text>
+  </g>
+
+  <!-- Branch 4: Companion -->
+  <g transform="translate(244, 177)">
+    <rect width="566" height="42" rx="10" fill="#FFFFFF" stroke="#15181D" stroke-width="2"/>
+    <circle cx="20" cy="21" r="7" fill="#46B8E9" stroke="#15181D" stroke-width="1.6"/>
+    <text x="35" y="26" fill="#15181D" font-size="13" font-weight="800" font-family="system-ui, -apple-system, 'PingFang TC', sans-serif">隨行夥伴 · 隨時滑開右側抽屜，管理隊伍與即時遭遇雷達</text>
+  </g>
+
+  <!-- Singing Ditto (Image 2 bottom-left pose: arms up singing ♪ ♫) -->
+  <g transform="translate(36, 150)">
+    <text x="6" y="26" fill="#46B8E9" font-size="14" font-weight="900">♪</text>
+    <text x="86" y="34" fill="#D63427" font-size="14" font-weight="900">♫</text>
+    <path d="M 24 38
+             C 16 24, 24 14, 34 22
+             C 40 28, 42 26, 48 22
+             C 56 18, 62 24, 68 22
+             C 78 14, 86 24, 78 38
+             C 72 48, 72 56, 76 66
+             C 80 74, 70 80, 58 76
+             C 52 74, 48 74, 42 76
+             C 30 80, 20 74, 24 66
+             C 28 56, 28 48, 24 38 Z"
+          fill="#BA96DC" stroke="#452D63" stroke-width="2"/>
+    <circle cx="42" cy="36" r="2" fill="#15181D"/>
+    <circle cx="60" cy="36" r="2" fill="#15181D"/>
+    <line x1="39" y1="43" x2="63" y2="43" stroke="#452D63" stroke-width="1.8"/>
+  </g>
+</svg>
