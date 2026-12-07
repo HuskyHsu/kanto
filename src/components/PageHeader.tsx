@@ -16,24 +16,47 @@ export function PageHeader({ title, className = '' }: PageHeaderProps) {
         ? 'Move List'
         : 'FireRed & LeafGreen Pokédex');
 
+  const isSubPage = Boolean(
+    title || location.pathname.includes('/locations') || location.pathname.includes('/moves')
+  );
+
   return (
-    <div className={`flex items-center justify-between gap-3 ${className}`}>
-      <h1 className='flex items-center gap-2 min-w-0 flex-1'>
-        <img
-          src={`${import.meta.env.BASE_URL}images/logo.png`}
-          className='w-12 h-12 md:w-20 md:h-20 flex-shrink-0'
-          alt='Pokemon Logo'
-        />
+    <div className={`flex items-center justify-between gap-2 ${className}`}>
+      <h1 className='min-w-0 flex-1'>
         <Link
           to='/'
-          className='font-press-start text-xs sm:text-sm md:text-xl tracking-tighter text-slate-700 leading-tight'
+          className='inline-flex items-center gap-2 sm:gap-3 max-w-full group'
         >
-          {displayTitle}
+          {isSubPage ? (
+            <>
+              <img
+                src={`${import.meta.env.BASE_URL}images/logo.svg`}
+                className='w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 flex-shrink-0 transition-transform group-hover:scale-105'
+                alt='Pokemon Logo'
+              />
+              <div className='flex flex-col min-w-0 [text-shadow:0_1px_0_rgba(255,255,255,0.85)]'>
+                <span className='font-sans font-black text-lg sm:text-2xl md:text-3xl tracking-tight text-slate-800 leading-none truncate'>
+                  {displayTitle}
+                </span>
+                <span className='font-sans font-bold text-xs sm:text-sm md:text-base tracking-tight leading-tight mt-0.5 whitespace-nowrap'>
+                  <span className='text-[#D63427]'>FireRed</span>
+                  <span className='text-slate-600'> &amp; </span>
+                  <span className='text-[#2E7D32]'>LeafGreen</span>
+                </span>
+              </div>
+            </>
+          ) : (
+            <img
+              src={`${import.meta.env.BASE_URL}images/logo-header.svg`}
+              className='h-16 sm:h-[72px] md:h-20 w-auto max-w-full transition-transform group-hover:scale-[1.02]'
+              alt='FireRed & LeafGreen Pokédex'
+            />
+          )}
         </Link>
       </h1>
 
-      {/* Reservation spacer: aligns header with fixed buttons on the same row, preventing overlap */}
-      <div className='w-[130px] sm:w-[140px] flex-shrink-0 h-10' aria-hidden='true' />
+      {/* Reservation spacer: aligns header with fixed top-right action buttons on mobile/desktop */}
+      <div className='w-[154px] sm:w-[176px] flex-shrink-0 h-10' aria-hidden='true' />
     </div>
   );
 }
