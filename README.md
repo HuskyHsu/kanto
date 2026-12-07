@@ -1,4 +1,8 @@
-# 🔴🟢 FireRed & LeafGreen Pokédex｜關都冒險隨身圖鑑
+<p align="center">
+  <img src="public/images/logo-header.svg" alt="FireRed & LeafGreen Pokédex Logo" width="420" />
+</p>
+
+# FireRed & LeafGreen Pokédex｜關都冒險隨身圖鑑
 
 <p align="center">
   <img src="doc/illustrations/hero-pokedex.svg" alt="FireRed & LeafGreen Pokédex 歡迎插圖（藏有百變怪）" width="100%" />
@@ -16,7 +20,7 @@
 
 ---
 
-## 📕 1. 寶可夢圖鑑與即時篩選
+## <img src="public/images/type/PokemonBall_.png" alt="寶可夢圖鑑" width="24" align="absmiddle" /> 1. 寶可夢圖鑑與即時篩選
 
 <p align="center">
   <img src="doc/illustrations/section-pokedex.svg" alt="寶可夢圖鑑與即時篩選插圖" width="100%" />
@@ -35,7 +39,7 @@
 
 ---
 
-## 🔍 2. 寶可夢詳細檔案
+## <img src="public/images/logo.svg" alt="寶可夢詳細檔案" width="24" align="absmiddle" /> 2. 寶可夢詳細檔案
 
 <p align="center">
   <img src="doc/illustrations/section-detail.svg" alt="寶可夢詳細檔案插圖" width="100%" />
@@ -55,7 +59,7 @@
 
 ---
 
-## 🎒 3. 隨行夥伴與草叢雷達（Companion）
+## <img src="public/images/type/PokemonBall.png" alt="隨行夥伴" width="24" align="absmiddle" /> 3. 隨行夥伴與草叢雷達（Companion）
 
 <p align="center">
   <img src="doc/illustrations/section-companion.svg" alt="隨行夥伴與草叢雷達插圖" width="100%" />
@@ -72,7 +76,11 @@
 
 ---
 
-## 💿 4. 招式圖鑑與「共同學習」交集查詢
+## <img src="public/images/type/Move_.png" alt="招式圖鑑" width="24" align="absmiddle" /> 4. 招式圖鑑與「共同學習」交集查詢
+
+<p align="left">
+  <img src="public/images/logo-moves.svg" alt="Move List Logo" width="260" />
+</p>
 
 <p align="center">
   <img src="doc/illustrations/section-moves.svg" alt="招式圖鑑與共同學習查詢插圖" width="100%" />
@@ -88,7 +96,11 @@
 
 ---
 
-## 🧭 5. 關都與七之島地圖出沒查詢
+## <img src="public/images/type/TownMap.png" alt="地圖出沒" width="24" align="absmiddle" /> 5. 關都與七之島地圖出沒查詢
+
+<p align="left">
+  <img src="public/images/logo-locations.svg" alt="Locations Logo" width="275" />
+</p>
 
 <p align="center">
   <img src="doc/illustrations/section-locations.svg" alt="關都與七之島地圖出沒查詢插圖" width="100%" />
