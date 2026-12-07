@@ -29,9 +29,9 @@ export default function BackButton() {
   return (
     <button
       onClick={handleBack}
-      className='inline-flex items-center gap-2 px-4 py-2 text-xs md:text-sm font-press-start text-slate-700 bg-white border-[3px] border-slate-300 rounded-[8px] hover:bg-slate-100 hover:border-slate-400 hover:-translate-y-1 transition-all duration-100 shadow-[2px_2px_0_0_rgba(203,213,225,1)] hover:shadow-[2px_4px_0_0_rgba(148,163,184,1)] active:translate-y-0 active:shadow-none'
+      className='inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-sans font-bold text-[#15181D] bg-white/95 ring-1 ring-[#15181D]/10 rounded-full hover:bg-white hover:-translate-y-0.5 transition-all duration-150 shadow-[0_2px_0_rgba(21,24,29,0.16)] hover:shadow-[0_3px_0_rgba(21,24,29,0.2)] active:translate-y-0 active:shadow-none cursor-pointer'
     >
-      <ArrowLeft size={16} className='stroke-3' />
+      <ArrowLeft size={16} className='stroke-2.5' />
       Back
     </button>
   );

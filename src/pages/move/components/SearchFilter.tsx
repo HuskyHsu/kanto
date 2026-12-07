@@ -141,10 +141,11 @@ export default function SearchFilter({ searchKeyword, onSearchChange }: SearchFi
           onCompositionEnd={handleCompositionEnd}
           placeholder='Name, TM, or ID...'
           className='
-            w-full pl-10 pr-10 py-2 border-gray-300 rounded-lg
-            focus:ring-2 focus:ring-blue-500 focus:border-blue-500
-            outline-none font-medium
-            bg-white text-gray-700 placeholder-gray-400 tracking-tighter
+            w-full pl-10 pr-10 py-2.5 rounded-full
+            ring-1 ring-[#15181D]/10 shadow-[0_2px_0_rgba(21,24,29,0.12)]
+            focus:ring-2 focus:ring-[#469C43]
+            outline-none font-sans font-medium
+            bg-white/95 text-[#15181D] placeholder-slate-400
           '
         />
         {inputValue && (

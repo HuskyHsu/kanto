@@ -3,9 +3,18 @@ import { Footer } from '@/components/Footer';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import PWAInstallButton from '@/components/PWAInstallButton';
 import { ShareButton } from '@/components/ui/share-button';
+import { ArrowUp } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 
 function MainLayout() {
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowScrollTop(window.scrollY > 360);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   return (
     <div
       className='min-h-screen flex flex-col bg-[#C8E8D4]'
@@ -33,6 +42,19 @@ function MainLayout() {
 
       {/* Companion Drawer */}
       <CompanionDrawer />
+
+      {/* Scroll to Top Button */}
+      {showScrollTop && (
+        <button
+          type='button'
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label='Scroll to top'
+          title='回到頂部'
+          className='fixed bottom-5 right-5 z-40 w-10 h-10 flex items-center justify-center rounded-full bg-white/95 ring-1 ring-[#15181D]/12 shadow-[0_2px_0_rgba(21,24,29,0.18)] text-[#15181D] hover:-translate-y-0.5 hover:shadow-[0_3px_0_rgba(21,24,29,0.22)] active:translate-y-0 active:shadow-none transition-all cursor-pointer'
+        >
+          <ArrowUp className='w-4 h-4 stroke-2.5' />
+        </button>
+      )}
     </div>
   );
 }

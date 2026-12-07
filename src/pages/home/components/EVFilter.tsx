@@ -25,7 +25,7 @@ const EVFilter = ({ selectedEVStat, onSelectEVStat }: EVFilterProps) => {
           type='button'
           onClick={() => handleStatClick(stat)}
           className={cn(
-            'px-3 py-2 text-[10px] font-press-start leading-none rounded-md transition-all duration-100 ease-linear cursor-pointer',
+            'px-3.5 py-2 text-xs font-sans font-bold leading-none rounded-full transition-all duration-150 cursor-pointer',
             'border-2 border-[#34925e] shadow-[2px_2px_0_0_rgba(52,146,94,0.3)] active:translate-y-[2px] active:shadow-none',
             selectedEVStat === stat
               ? 'bg-[#34925e] text-white'

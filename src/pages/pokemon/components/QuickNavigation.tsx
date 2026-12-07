@@ -120,7 +120,7 @@ const QuickNavigation = ({ hasEvolution, hasEncounters }: QuickNavigationProps) 
           <button
             key={item.id}
             onClick={() => scrollToSection(item.id)}
-            className={`w-10 h-10 flex items-center justify-center transition-all duration-100 font-press-start ${
+            className={`w-10 h-10 flex items-center justify-center rounded-full transition-all duration-150 font-sans font-bold ${
               activeSection === item.id
                 ? 'bg-amber-100 border-2 border-amber-400 rounded-sm shadow-[inset_2px_2px_0_0_rgba(0,0,0,0.05)] text-amber-900 scale-110'
                 : 'bg-white border-2 border-slate-300 hover:bg-slate-100 hover:border-slate-400 rounded-sm shadow-[2px_2px_0_0_rgba(203,213,225,1)] hover:translate-y-px hover:translate-x-px hover:shadow-[1px_1px_0_0_rgba(203,213,225,1)] active:translate-y-[2px] active:translate-x-[2px] active:shadow-none text-slate-600'

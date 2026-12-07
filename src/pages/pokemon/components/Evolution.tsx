@@ -71,7 +71,7 @@ function SubCard({ pm, className = '', onClick }: SubCardProps) {
         ></div>
 
         {/* Pokemon Name */}
-        <div className='text-[10px] md:text-xs text-center font-press-start tracking-tighter mt-1'>
+        <div className='text-[11px] md:text-xs text-center font-sans font-bold text-slate-600 tracking-tight mt-1'>
           <span className='font-normal text-slate-700'>{pm.name.zh}</span>
         </div>
       </div>

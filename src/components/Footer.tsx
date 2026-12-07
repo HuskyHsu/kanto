@@ -39,7 +39,7 @@ export const Footer = () => {
               <div className='flex items-center gap-2'>
                 <img
                   src={`${import.meta.env.BASE_URL}images/logo.svg`}
-                  className='w-6 h-6 opacity-70 mix-blend-multiply'
+                  className='w-6 h-6 opacity-95 cursor-pointer hover:scale-105 transition-transform'
                   alt='Kanto'
                   onClick={handleSecretTap}
                 />

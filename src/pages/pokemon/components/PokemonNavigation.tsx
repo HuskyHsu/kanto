@@ -98,14 +98,14 @@ function PokemonNavigation({ currentPokemonLink, onPokemonChange }: PokemonNavig
   };
 
   return (
-    <div className='flex items-center justify-between md:justify-center gap-2 md:gap-4 py-3 px-2 md:px-4 bg-white border-[3px] border-[#34925e] rounded-[10px]'>
+    <div className='flex items-center justify-between md:justify-center gap-2 md:gap-4 py-3 px-2.5 md:px-5 bg-white/95 rounded-2xl ring-1 ring-[#15181D]/10 shadow-[0_3px_0_rgba(21,24,29,0.12)]'>
       {/* Previous Arrow */}
       <button
         onClick={() => handlePokemonNavigation(previousPokemon.pid.toString())}
-        className='flex shrink-0 items-center justify-center w-8 h-8 md:w-10 md:h-10 rounded-sm border-2 border-slate-300 bg-white shadow-[2px_2px_0_0_rgba(203,213,225,1)] hover:shadow-none hover:translate-y-[2px] hover:translate-x-[2px] transition-all duration-100'
+        className='flex shrink-0 items-center justify-center w-9 h-9 md:w-10 md:h-10 rounded-full bg-white ring-1 ring-[#15181D]/12 shadow-[0_2px_0_rgba(21,24,29,0.14)] hover:bg-[#F5F7FA] hover:ring-[#15181D]/25 active:translate-y-[1px] active:shadow-none transition-all duration-150 cursor-pointer'
         title={`to ${previousPokemon.name.zh}`}
       >
-        <ChevronLeft className='w-5 h-5 text-slate-700 stroke-3' />
+        <ChevronLeft className='w-5 h-5 text-[#15181D] stroke-[2.5]' />
       </button>
 
       {/* Pokemon Navigation List */}
@@ -120,10 +120,10 @@ function PokemonNavigation({ currentPokemonLink, onPokemonChange }: PokemonNavig
             <button
               key={pokemon.pid}
               onClick={() => handlePokemonNavigation(pokemon.pid.toString())}
-              className={`flex flex-col flex-1 min-w-0 md:flex-none items-center p-1 md:p-2 rounded-lg transition-transform duration-100 ${
+              className={`flex flex-col flex-1 min-w-0 md:flex-none items-center p-1.5 md:p-2 rounded-xl transition-all duration-150 ${
                 isCurrent
-                  ? 'bg-amber-100 shadow-[0_4px_0_0_rgba(251,191,36,1)] scale-110 border-2 border-amber-400 z-10'
-                  : 'bg-white hover:bg-slate-50 border-2 border-transparent hover:border-slate-200 hover:scale-105'
+                  ? 'bg-amber-50 ring-2 ring-amber-400 shadow-[0_3px_0_rgba(245,158,11,0.45)] scale-105 z-10'
+                  : 'bg-transparent hover:bg-slate-100/80 hover:scale-105'
               }`}
               title={pokemon.name.zh}
             >
@@ -163,10 +163,10 @@ function PokemonNavigation({ currentPokemonLink, onPokemonChange }: PokemonNavig
       {/* Next Arrow */}
       <button
         onClick={() => handlePokemonNavigation(String(nextPokemon.pid))}
-        className='flex shrink-0 items-center justify-center w-8 h-8 md:w-10 md:h-10 rounded-sm border-2 border-slate-300 bg-white shadow-[2px_2px_0_0_rgba(203,213,225,1)] hover:shadow-none hover:translate-y-[2px] hover:translate-x-[2px] transition-all duration-100'
+        className='flex shrink-0 items-center justify-center w-9 h-9 md:w-10 md:h-10 rounded-full bg-white ring-1 ring-[#15181D]/12 shadow-[0_2px_0_rgba(21,24,29,0.14)] hover:bg-[#F5F7FA] hover:ring-[#15181D]/25 active:translate-y-[1px] active:shadow-none transition-all duration-150 cursor-pointer'
         title={`to ${nextPokemon.name.zh}`}
       >
-        <ChevronRight className='w-5 h-5 text-slate-700 stroke-3' />
+        <ChevronRight className='w-5 h-5 text-[#15181D] stroke-[2.5]' />
       </button>
     </div>
   );

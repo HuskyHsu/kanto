@@ -30,16 +30,16 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
     genderRatioMap[pokemon.genderRate as keyof typeof genderRatioMap] || [50, 50];
 
   return (
-    <Card className='border-[3px] border-[#34925e] rounded-[10px] bg-white shadow-none'>
+    <Card className='border-0 ring-1 ring-[#15181D]/10 rounded-2xl bg-white/95 shadow-[0_3px_0_rgba(21,24,29,0.12)]'>
       <CardHeader className='py-2.5 sm:py-4 px-3 sm:px-6'>
-        <CardTitle className='flex items-center gap-2 font-press-start text-xs sm:text-lg uppercase tracking-wider text-slate-800 relative pl-3.5 sm:pl-4 before:content-[""] before:absolute before:left-0 before:top-[15%] before:h-[70%] before:w-1 before:bg-[#e05038]'>
+        <CardTitle className='flex items-center gap-2 font-sans font-black text-base sm:text-xl uppercase tracking-tight text-[#15181D] relative pl-3.5 sm:pl-4 before:content-[""] before:absolute before:left-0 before:top-[15%] before:h-[70%] before:w-1 before:rounded-full before:bg-linear-to-b before:from-[#D63427] before:to-[#469C43]'>
           Basic Information
         </CardTitle>
       </CardHeader>
 
       <CardContent className='space-y-3 sm:space-y-5 px-3 sm:px-6 pb-3 sm:pb-6'>
         {/* Top Hero Section: Sprites on Left + Identity & Data Tiles on Right */}
-        <div className='flex flex-col lg:flex-row items-center lg:items-stretch gap-3 sm:gap-5 pb-3 sm:pb-5 border-b border-slate-200/80'>
+        <div className='flex flex-col lg:flex-row items-center gap-4 sm:gap-6 pb-4 sm:pb-5 border-b border-slate-200/80'>
           {/* Dual Sprites Showcase (Left) */}
           <div className='flex items-center justify-center gap-2.5 sm:gap-4 shrink-0'>
             {/* Normal Sprite */}
@@ -55,7 +55,7 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
                   />
                 )}
               </div>
-              <span className='text-[10px] font-press-start text-slate-500 uppercase mt-1.5 sm:mt-2'>
+              <span className='text-[11px] font-sans font-bold text-slate-500 uppercase mt-1.5 sm:mt-2'>
                 Normal
               </span>
             </div>
@@ -81,7 +81,7 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
                   />
                 )}
               </div>
-              <span className='inline-flex items-center gap-1 text-[10px] font-press-start text-amber-600 uppercase mt-1.5 sm:mt-2'>
+              <span className='inline-flex items-center gap-1 text-[11px] font-sans font-bold text-amber-600 uppercase mt-1.5 sm:mt-2'>
                 <Sparkles className='w-2.5 h-2.5 fill-amber-500 text-amber-500' />
                 Shiny
               </span>
@@ -89,9 +89,9 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
           </div>
 
           {/* Identity & Data Tiles (Right) */}
-          <div className='flex-1 min-w-0 flex flex-col justify-between w-full'>
+          <div className='flex-1 min-w-0 flex flex-col justify-center gap-3 sm:gap-4 w-full'>
             {/* Header: Number, Names, and Types in one sleek top bar */}
-            <div className='flex flex-col lg:flex-row items-center justify-between gap-2 sm:gap-3 pb-2.5 sm:pb-3 border-b border-slate-100'>
+            <div className='flex flex-col lg:flex-row items-center justify-between gap-2 sm:gap-3 pb-3 border-b border-slate-100'>
               <div className='flex flex-wrap items-center justify-center lg:justify-start gap-2 sm:gap-2.5 text-center lg:text-left text-base sm:text-xl'>
                 <span className='font-mono font-bold text-slate-400'>
                   #{pokemon.pid.toString().padStart(4, '0')}
@@ -159,10 +159,10 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
             </div>
 
             {/* 3 Data Tiles: 2 columns on mobile, 3 columns on desktop */}
-            <div className='grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 pt-2 sm:pt-3'>
+            <div className='grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3'>
               {/* Tile 1: Abilities (full row on mobile) */}
-              <div className='col-span-2 sm:col-span-1 bg-slate-50/80 border border-slate-200 rounded-xl p-2 sm:p-3 flex flex-col justify-between gap-1 sm:gap-1.5'>
-                <span className='text-[10px] font-press-start uppercase text-slate-500 text-center sm:text-left'>
+              <div className='col-span-2 sm:col-span-1 bg-slate-50/90 ring-1 ring-[#15181D]/8 rounded-xl p-2.5 sm:p-3 flex flex-col justify-start gap-2'>
+                <span className='text-[11px] font-sans font-bold uppercase text-slate-500 text-center sm:text-left'>
                   Abilities
                 </span>
                 <div className='flex flex-wrap gap-1.5 justify-center sm:justify-start'>
@@ -192,8 +192,8 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
               </div>
 
               {/* Tile 2: Gender Ratio (half row on mobile) */}
-              <div className='col-span-1 bg-slate-50/80 border border-slate-200 rounded-xl p-2 sm:p-3 flex flex-col justify-between gap-1 sm:gap-1.5'>
-                <span className='text-[10px] font-press-start uppercase text-slate-500 text-center sm:text-left'>
+              <div className='col-span-1 bg-slate-50/90 ring-1 ring-[#15181D]/8 rounded-xl p-2.5 sm:p-3 flex flex-col justify-start gap-2'>
+                <span className='text-[11px] font-sans font-bold uppercase text-slate-500 text-center sm:text-left'>
                   Gender Ratio
                 </span>
                 {isGenderless ? (
@@ -215,8 +215,8 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
               </div>
 
               {/* Tile 3: Egg Groups (half row on mobile) */}
-              <div className='col-span-1 bg-slate-50/80 border border-slate-200 rounded-xl p-2 sm:p-3 flex flex-col justify-between gap-1 sm:gap-1.5'>
-                <span className='text-[10px] font-press-start uppercase text-slate-500 text-center sm:text-left'>
+              <div className='col-span-1 bg-slate-50/90 ring-1 ring-[#15181D]/8 rounded-xl p-2.5 sm:p-3 flex flex-col justify-start gap-2'>
+                <span className='text-[11px] font-sans font-bold uppercase text-slate-500 text-center sm:text-left'>
                   Egg Groups
                 </span>
                 <div className='flex flex-wrap gap-1.5 justify-center sm:justify-start'>
@@ -238,7 +238,7 @@ export default function BasicInfo({ pokemon, loading = false }: BasicInfoProps) 
         </div>
 
         {/* Bottom Section: Full-width Type Weakness */}
-        <div className='bg-slate-50/80 border border-slate-200 rounded-xl p-2.5 sm:p-4'>
+        <div className='bg-slate-50/90 ring-1 ring-[#15181D]/8 rounded-xl p-3 sm:p-4'>
           <TypeWeakness pokemon={pokemon} />
         </div>
       </CardContent>

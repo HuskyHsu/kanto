@@ -179,9 +179,9 @@ export default function MovesCard({ pokemon }: MovesCardProps) {
   };
 
   return (
-    <Card className='lg:col-span-2 border-[3px] border-[#34925e] rounded-[10px] bg-white shadow-none'>
+    <Card className='lg:col-span-2 border-0 ring-1 ring-[#15181D]/10 rounded-2xl bg-white/95 shadow-[0_3px_0_rgba(21,24,29,0.12)]'>
       <CardHeader className='flex flex-row items-center justify-between gap-2 pb-2'>
-        <CardTitle className='font-press-start text-base sm:text-lg uppercase tracking-wider text-slate-800 relative pl-4 before:content-[""] before:absolute before:left-0 before:top-[15%] before:h-[70%] before:w-1 before:bg-[#e05038]'>
+        <CardTitle className='font-sans font-black text-base sm:text-xl uppercase tracking-tight text-[#15181D] relative pl-4 before:content-[""] before:absolute before:left-0 before:top-[15%] before:h-[70%] before:w-1 before:rounded-full before:bg-linear-to-b before:from-[#D63427] before:to-[#469C43]'>
           Moves
         </CardTitle>
         <button
@@ -257,7 +257,7 @@ export default function MovesCard({ pokemon }: MovesCardProps) {
 
         <div className='grid grid-cols-1 lg:grid-cols-2 gap-6 text-center mt-4'>
           <div className='bg-slate-50 p-2 sm:p-4 rounded-xl border-2 border-slate-200'>
-            <h4 className='font-press-start text-sm mb-4 text-slate-700 bg-white inline-block px-4 py-2 border-2 border-[#34925e] rounded shadow-[2px_2px_0_0_#34925e]'>
+            <h4 className='font-sans font-extrabold text-sm mb-4 text-[#15181D] bg-white inline-block px-4 py-1.5 ring-1 ring-[#15181D]/10 rounded-full shadow-[0_2px_0_rgba(21,24,29,0.12)]'>
               Level Up Moves
             </h4>
             <Table className='table-fixed w-full min-w-[340px]'>
@@ -373,7 +373,7 @@ export default function MovesCard({ pokemon }: MovesCardProps) {
           </div>
 
           <div className='bg-slate-50 p-2 sm:p-4 rounded-xl border-2 border-slate-200'>
-            <h4 className='font-press-start text-sm mb-4 text-slate-700 bg-white inline-block px-4 py-2 border-2 border-[#34925e] rounded shadow-[2px_2px_0_0_#34925e]'>
+            <h4 className='font-sans font-extrabold text-sm mb-4 text-[#15181D] bg-white inline-block px-4 py-1.5 ring-1 ring-[#15181D]/10 rounded-full shadow-[0_2px_0_rgba(21,24,29,0.12)]'>
               TM Moves
             </h4>
             <Table className='table-fixed w-full min-w-[340px]'>
@@ -424,7 +424,7 @@ export default function MovesCard({ pokemon }: MovesCardProps) {
           </div>
 
           <div className='bg-slate-50 p-2 sm:p-4 rounded-xl border-2 border-slate-200'>
-            <h4 className='font-press-start text-sm mb-4 text-slate-700 bg-white inline-block px-4 py-2 border-2 border-[#34925e] rounded shadow-[2px_2px_0_0_#34925e]'>
+            <h4 className='font-sans font-extrabold text-sm mb-4 text-[#15181D] bg-white inline-block px-4 py-1.5 ring-1 ring-[#15181D]/10 rounded-full shadow-[0_2px_0_rgba(21,24,29,0.12)]'>
               Egg Moves
             </h4>
             {pokemon.eggMoves.length > 0 && (
@@ -513,7 +513,7 @@ export default function MovesCard({ pokemon }: MovesCardProps) {
           </div>
 
           <div className='bg-slate-50 p-2 sm:p-4 rounded-xl border-2 border-slate-200'>
-            <h4 className='font-press-start text-sm mb-4 text-slate-700 bg-white inline-block px-4 py-2 border-2 border-[#34925e] rounded shadow-[2px_2px_0_0_#34925e]'>
+            <h4 className='font-sans font-extrabold text-sm mb-4 text-[#15181D] bg-white inline-block px-4 py-1.5 ring-1 ring-[#15181D]/10 rounded-full shadow-[0_2px_0_rgba(21,24,29,0.12)]'>
               Tutor Moves
             </h4>
             {pokemon.tutorMoves.length > 0 && (
