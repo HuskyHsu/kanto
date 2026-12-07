@@ -139,7 +139,7 @@ export default function EncountersCard({ pokemon }: EncountersCardProps) {
                   <TableHead className='w-auto min-w-[110px] px-2.5 py-2.5 text-left font-bold text-xs sm:text-sm text-slate-800'>
                     地點 / 區域
                   </TableHead>
-                  <TableHead className='w-[84px] min-w-[84px] px-1.5 py-2.5 text-left font-bold text-xs sm:text-sm text-slate-800'>
+                  <TableHead className='w-[100px] sm:w-[145px] px-1.5 py-2.5 text-left font-bold text-xs sm:text-sm text-slate-800'>
                     方式
                   </TableHead>
                   <TableHead className='w-[64px] min-w-[64px] px-1 py-2.5 text-center font-bold text-xs sm:text-sm text-slate-800'>
@@ -212,42 +212,46 @@ export default function EncountersCard({ pokemon }: EncountersCardProps) {
 
                       {/* 方式 */}
                       <TableCell className='py-2 px-1.5 text-left whitespace-normal break-words align-middle'>
-                        <div className='flex items-center gap-1 text-xs font-semibold text-slate-800 leading-tight'>
-                          <span className='shrink-0'>{icon}</span>
-                          <span className='truncate'>{baseMethod}</span>
-                        </div>
-                        {subMethodName && (
-                          <div
-                            className={cn(
-                              'text-[10px] text-slate-400 leading-tight mt-0.5 truncate',
-                              displayLanguage === 'ja' ? 'font-pixel-jp' : 'font-sans',
-                            )}
-                          >
-                            {subMethodName}
-                          </div>
-                        )}
-                        {enc.tradeFor && (
+                        {enc.tradeFor ? (
                           <Link
                             to={`/pokemon/${enc.tradeFor.pid}`}
-                            className='inline-flex items-center gap-0.5 text-[10px] text-amber-800 bg-amber-50 hover:bg-amber-100 px-1 py-0.5 rounded border border-amber-200 mt-1'
-                            title={`需提供: ${enc.tradeFor.name.zh}`}
+                            className='group inline-flex flex-col sm:flex-row items-start sm:items-center gap-1 sm:gap-2 text-xs font-semibold text-slate-800 hover:text-emerald-700 transition-colors'
+                            title={`使用 ${enc.tradeFor.name.zh} 交換`}
                           >
-                            <span className='text-amber-600 font-medium'>需:</span>
                             <img
                               src={`${import.meta.env.BASE_URL}images/pmIcon/${enc.tradeFor.pid}.png`}
                               alt={enc.tradeFor.name.zh}
-                              className='w-3.5 h-3.5 object-contain shrink-0 [image-rendering:pixelated]'
+                              className='w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0 [image-rendering:pixelated] group-hover:scale-110 transition-transform duration-200'
                               onError={(e) => {
                                 const target = e.target as HTMLImageElement;
                                 target.src = `${import.meta.env.BASE_URL}images/pmIcon8Bit/${enc.tradeFor!.pid}.png`;
                               }}
                             />
-                            <span className='truncate max-w-[50px] font-medium'>
+                            <span className='leading-snug'>
+                              使用{' '}
                               {displayLanguage === 'en'
                                 ? enc.tradeFor.name.en
-                                : enc.tradeFor.name.zh}
+                                : enc.tradeFor.name.zh}{' '}
+                              交換
                             </span>
                           </Link>
+                        ) : (
+                          <>
+                            <div className='flex items-center gap-1 text-xs font-semibold text-slate-800 leading-tight'>
+                              <span className='shrink-0'>{icon}</span>
+                              <span className='truncate'>{baseMethod}</span>
+                            </div>
+                            {subMethodName && (
+                              <div
+                                className={cn(
+                                  'text-[10px] text-slate-400 leading-tight mt-0.5 truncate',
+                                  displayLanguage === 'ja' ? 'font-pixel-jp' : 'font-sans',
+                                )}
+                              >
+                                {subMethodName}
+                              </div>
+                            )}
+                          </>
                         )}
                       </TableCell>
 

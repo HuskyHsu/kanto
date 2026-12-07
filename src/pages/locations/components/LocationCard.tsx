@@ -256,26 +256,27 @@ export default function LocationCard({
 
                                 {/* Trade Requirement Info (if NPC trade) */}
                                 {enc.tradeFor && (
-                                  <div className='flex items-center justify-start text-[10px] text-slate-500 pt-0.5'>
+                                  <div className='flex items-center justify-start text-[11px] text-slate-600 pt-0.5'>
                                     <Link
                                       to={`/pokemon/${enc.tradeFor.pid}`}
-                                      className='inline-flex items-center gap-0.5 text-amber-700 hover:underline shrink-0 bg-amber-50 px-1 py-0.5 rounded border border-amber-200/60'
-                                      title={`需提供: ${enc.tradeFor.name.zh} (${enc.tradeFor.name.en})`}
+                                      className='group inline-flex items-center gap-1 text-slate-700 hover:text-emerald-700 hover:underline transition-colors'
+                                      title={`使用 ${enc.tradeFor.name.zh} (${enc.tradeFor.name.en}) 交換`}
                                     >
-                                      <span className='text-amber-600 text-[9px]'>
-                                        {displayLanguage === 'en' ? 'w/' : '需:'}
-                                      </span>
                                       <img
                                         src={`${import.meta.env.BASE_URL}images/pmIcon/${enc.tradeFor.pid}.png`}
                                         alt={enc.tradeFor.name.zh}
-                                        className='w-3 h-3 object-contain shrink-0'
+                                        className='w-6 h-6 object-contain shrink-0 [image-rendering:pixelated] group-hover:scale-110 transition-transform duration-200'
                                         onError={(e) => {
                                           const target = e.target as HTMLImageElement;
                                           target.src = `${import.meta.env.BASE_URL}images/pmIcon8Bit/${enc.tradeFor!.pid}.png`;
                                         }}
                                       />
-                                      <span className='truncate max-w-[55px] text-[9px] font-medium'>
-                                        {displayLanguage === 'en' ? enc.tradeFor.name.en : enc.tradeFor.name.zh}
+                                      <span className='font-medium leading-tight'>
+                                        使用{' '}
+                                        {displayLanguage === 'en'
+                                          ? enc.tradeFor.name.en
+                                          : enc.tradeFor.name.zh}{' '}
+                                        交換
                                       </span>
                                     </Link>
                                   </div>
