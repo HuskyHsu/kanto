@@ -5,8 +5,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 export default function PageViewToggle() {
   const location = useLocation();
   const navigate = useNavigate();
-  const currentView = location.pathname.includes('pk3-editor')
-    ? 'pk3-editor'
+  const currentView = location.pathname.includes('pocket')
+    ? 'pocket'
     : location.pathname.includes('moves')
       ? 'moves'
       : location.pathname.includes('locations')

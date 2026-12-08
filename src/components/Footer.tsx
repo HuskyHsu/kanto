@@ -19,7 +19,7 @@ export const Footer = () => {
     tapCountRef.current += 1;
     if (tapCountRef.current >= 5) {
       tapCountRef.current = 0;
-      navigate('/pk3-editor');
+      navigate('/pocket');
     }
   };
 
