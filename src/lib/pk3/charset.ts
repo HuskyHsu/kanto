@@ -20,15 +20,43 @@ const GEN3_EN_CHAR_MAP: Record<number, string> = {
   0xba: '/',
 };
 
+const GEN3_JP_CHAR_TABLE =
+  '　あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんぁぃぅぇぉゃゅょがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽっ' +
+  'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンァィゥェォャュョガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポッ' +
+  '０１２３４５６７８９！？。ー・…『』「」♂♀円．×／ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ';
+
+const GEN3_JP_ENCODE_MAP = new Map<string, number>();
+for (let i = 0; i < GEN3_JP_CHAR_TABLE.length; i++) {
+  GEN3_JP_ENCODE_MAP.set(GEN3_JP_CHAR_TABLE[i]!, i);
+}
+
+/**
+ * Encode Japanese string into Gen 3 Japanese character bytes (0xFF terminated).
+ */
+export function encodeGen3Jp(text: string, maxLen: number): Uint8Array {
+  const out = new Uint8Array(maxLen);
+  out.fill(0xff);
+  for (let i = 0; i < Math.min(text.length, maxLen); i++) {
+    const ch = text[i]!;
+    out[i] = GEN3_JP_ENCODE_MAP.get(ch) ?? 0x00;
+  }
+  return out;
+}
+
 /**
  * Decode Gen 3 encoded bytes (termination byte 0xFF).
- * Supports English/International ASCII-like range and basic Japanese kana fallback.
+ * Supports Japanese (language === 1) and English/International encoding.
  */
-export function decodeGen3String(bytes: Uint8Array): string {
+export function decodeGen3String(bytes: Uint8Array, language = 2): string {
   let out = '';
   for (let i = 0; i < bytes.length; i++) {
     const b = bytes[i]!;
     if (b === 0xff) break;
+
+    if (language === 1) {
+      out += GEN3_JP_CHAR_TABLE[b] ?? '?';
+      continue;
+    }
 
     if (b in GEN3_EN_CHAR_MAP) {
       out += GEN3_EN_CHAR_MAP[b];
@@ -41,9 +69,6 @@ export function decodeGen3String(bytes: Uint8Array): string {
     } else if (b >= 0xd5 && b <= 0xee) {
       // Lowercase a-z (0xD5..0xEE)
       out += String.fromCharCode(97 + (b - 0xd5));
-    } else if (b >= 0x01 && b <= 0x50) {
-      // Japanese Hiragana / Katakana range placeholder if JP save
-      out += '?';
     } else {
       out += '?';
     }

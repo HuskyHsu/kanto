@@ -32,8 +32,8 @@ export function parsePk3(buffer: ArrayBuffer | Uint8Array): Pk3Document {
   const tid = otid & 0xffff;
   const sid = (otid >>> 16) & 0xffff;
 
-  const nickname = decodeGen3String(raw80.subarray(0x08, 0x12));
   const language = view.getUint8(0x12);
+  const nickname = decodeGen3String(raw80.subarray(0x08, 0x12), language);
   const flags = view.getUint8(0x13);
   const isBadEgg = (flags & 0x01) !== 0;
   const hasSpecies = (flags & 0x02) !== 0;
@@ -45,7 +45,7 @@ export function parsePk3(buffer: ArrayBuffer | Uint8Array): Pk3Document {
     throw new Pk3ParseError('此檔案缺少有效的寶可夢物種標記（hasSpecies = 0）。');
   }
 
-  const otName = decodeGen3String(raw80.subarray(0x14, 0x1b));
+  const otName = decodeGen3String(raw80.subarray(0x14, 0x1b), language);
   const checksum = view.getUint16(0x1c, true);
 
   const raw48 = raw80.subarray(0x20, 0x50);

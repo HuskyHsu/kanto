@@ -10,7 +10,7 @@ interface Pk3SummaryCardProps {
   doc: Pk3Document;
   pokemonBase: Pokemon | undefined;
   pokemonDetail: DetailedPokemon | null;
-  onResetFile: () => void;
+  onResetFile?: () => void;
 }
 
 const STAT_SHORT_ZH: Record<string, string> = {
@@ -97,14 +97,16 @@ export function Pk3SummaryCard({
             <ShieldCheck className='h-3.5 w-3.5' />
             合法
           </span>
-          <button
-            type='button'
-            onClick={onResetFile}
-            className='inline-flex items-center gap-1 rounded-lg border border-slate-300/80 bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-white'
-          >
-            <RotateCcw className='h-3 w-3' />
-            <span>更換</span>
-          </button>
+          {onResetFile && (
+            <button
+              type='button'
+              onClick={onResetFile}
+              className='inline-flex items-center gap-1 rounded-lg border border-slate-300/80 bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-white'
+            >
+              <RotateCcw className='h-3 w-3' />
+              <span>更換</span>
+            </button>
+          )}
         </div>
       </div>
 

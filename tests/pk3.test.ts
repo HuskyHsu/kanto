@@ -7,6 +7,7 @@ import { computeChecksum, getSubstructureOffsets, xorSubstructures } from '../sr
 import { getLevelFromExp, getMinExpForLevel } from '../src/lib/pk3/exp.ts';
 import { validatePk3Edits } from '../src/lib/pk3/legality.ts';
 import { parsePk3, Pk3ParseError } from '../src/lib/pk3/parser.ts';
+import { buildPresetPk3, GEN1_PRESETS } from '../src/lib/pk3/presets.ts';
 import { calculateMaxPp, serializePk3 } from '../src/lib/pk3/serializer.ts';
 
 function buildValidPk3(options?: {
@@ -244,4 +245,24 @@ test('parsePk3 and serializePk3 support unencrypted GAEM (PKHeX) .pk3 files', ()
   assert.equal(reparsed.readOnly.isEncrypted, false);
   assert.equal(reparsed.editable.heldItemId, 200);
   assert.equal(reparsed.readOnly.checksum, reparsed.readOnly.computedChecksum);
+});
+
+test('all Gen 1 presets parse cleanly with valid checksum, level, and species', () => {
+  assert.equal(GEN1_PRESETS.length, 23);
+  for (const spec of GEN1_PRESETS) {
+    const bytes = buildPresetPk3(spec.id);
+    assert.equal(bytes.length, 80);
+    const doc = parsePk3(bytes);
+    assert.equal(doc.readOnly.nationalId, spec.nationalId);
+    assert.equal(doc.readOnly.level, spec.level);
+    assert.equal(doc.readOnly.checksum, doc.readOnly.computedChecksum);
+    assert.equal(doc.readOnly.isBadEgg, false);
+  }
+  const a = parsePk3(buildPresetPk3('eevee', 'en'));
+  const b = parsePk3(buildPresetPk3('eevee', 'ja'));
+  assert.notEqual(a.readOnly.pid, b.readOnly.pid);
+  assert.equal(a.readOnly.language, 2);
+  assert.equal(b.readOnly.language, 1);
+  assert.equal(b.readOnly.nickname, 'イーブイ');
+  assert.equal(b.readOnly.otName, 'カントー');
 });
