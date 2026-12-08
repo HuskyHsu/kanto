@@ -1,3 +1,5 @@
+import { useLanguage } from '@/contexts/LanguageContext';
+import { getGen3Item } from '@/data/gen3/items';
 import type { EspDevice } from '@/lib/ldn/esp';
 import { parse as parseLdnPk3 } from '@/lib/ldn/trade/pk3';
 import { CancelledError, TradeSession, type TradeEvent } from '@/lib/ldn/trade/session';
@@ -28,6 +30,25 @@ interface OpponentMonSummary {
   isEgg: boolean;
 }
 
+const PHASE_MESSAGE_ZH: Record<string, string> = {
+  'Waiting for the board to find the room': '正在透過 ESP32 搜尋 Switch 交換房間...',
+  'The board is looking for a FireRed or LeafGreen room. Open the Trade Center on the Switch as the group leader.':
+    'ESP32 正在搜尋《火紅／葉綠》房間，請在 Switch 依下方步驟開房（擔任房主）。',
+  'The board hears a Switch\'s room but cannot read it: the keys it holds do not match. Replace the keys in step 1 with a prod.keys from your own Switch.':
+    '偵測到 Switch 房間但無法解密：請確認匯入的 prod.keys 來自這台 Switch 本身。',
+  'The board is not looking for a room. Unplug it and plug it back in.':
+    'ESP32 未在搜尋房間，請重新插拔 ESP32 後再試一次。',
+  'The board is joining the Switch’s room.': 'ESP32 正在加入 Switch 的交換房間...',
+  'In the room. Waiting for it to be offered for trading.':
+    '已連線至交換房間，請在 Switch 上確認進入並走向交換桌坐下。',
+  'In the room, joining the trade.': '正在進入交換畫面...',
+  'Reaching the trade pool': '正在準備交換連線...',
+};
+
+function formatPhaseMessage(message: string): string {
+  return PHASE_MESSAGE_ZH[message] ?? message;
+}
+
 export function TradeCenterView({
   device,
   isAdapterReady,
@@ -38,6 +59,7 @@ export function TradeCenterView({
   onTradeReceived,
   onSelectForEdit,
 }: TradeCenterViewProps) {
+  const { displayLanguage } = useLanguage();
   const abortRef = useRef<AbortController | null>(null);
   const sessionRef = useRef<TradeSession | null>(null);
 
@@ -81,7 +103,7 @@ export function TradeCenterView({
   const handleEvent = (ev: TradeEvent) => {
     switch (ev.event) {
       case 'phase':
-        setPhaseMessage(ev.message);
+        setPhaseMessage(formatPhaseMessage(ev.message));
         break;
       case 'room':
         setPhaseMessage('已進入 Switch 交換中心，請在 Switch 上走向交換桌坐下。');
@@ -235,8 +257,108 @@ export function TradeCenterView({
           </div>
           {!inSession && canEnterRoom && (
             <p className='mt-1 text-[11px] text-slate-400'>
-              操作提示：點擊「開始等待 Switch 連線」後，在 Switch《火紅／葉綠》前往寶可夢中心 2 樓「直接連接角落 → 交換中心」並擔任房主。
+              操作提示：點擊「開始等待 Switch 連線」後，請依下方《火紅／葉綠》2F 當房主步驟操作。
             </p>
+          )}
+        </div>
+
+        {/* Switch Host Step-by-Step Guide (synced with displayLanguage) */}
+        <div className='rounded-xl border border-teal-200 bg-teal-50/50 p-3.5 text-xs text-slate-700'>
+          <div className='mb-2.5 flex flex-wrap items-center justify-between gap-2'>
+            <span className='font-bold text-[#115e59]'>
+              Switch《火紅／葉綠》2F 交換中心操作步驟（Switch 當房主 ·{' '}
+              {displayLanguage === 'ja' ? '日文版' : '英文版'}）
+            </span>
+          </div>
+
+          {displayLanguage === 'ja' ? (
+            <ol className='list-decimal space-y-1.5 pl-4 leading-relaxed'>
+              <li>
+                <strong>前置準備</strong>：Switch 需已取得「ポケモンずかん（圖鑑）」且隊伍至少有{' '}
+                <strong>2 隻</strong>寶可夢；本網頁先按右上角「<strong>開始等待 Switch 連線</strong>」。
+              </li>
+              <li>
+                <strong>前往 2F 右側櫃台</strong>：進入寶可夢中心 2 樓，找<strong>最右側</strong>的「
+                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
+                  ダイレクトコーナー
+                </code>
+                」（直接連接角落）服務員對話（<em>不要</em>選最左側的ユニオンルーム）。
+              </li>
+              <li>
+                <strong>選擇交換中心（第 1 個選項）</strong>：點選{' '}
+                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
+                  1. トレードセンター
+                </code>
+                （第 2 個是コロシアム對戰）。
+              </li>
+              <li>
+                <strong>確認存檔（第 1 個選項）</strong>：系統詢問是否寫入紀錄時，選{' '}
+                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
+                  1. はい
+                </code>
+                。
+              </li>
+              <li>
+                <strong>擔任房主（第 2 個選項）</strong>：出現組隊選單時，選{' '}
+                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
+                  2. リーダーになる
+                </code>
+                （成為隊長／開房；第 1 個「グループにはいる」是由本網頁 ESP32 自動加入，請勿點選）。
+              </li>
+              <li>
+                <strong>同意連線並坐下交換</strong>：幾秒後畫面會顯示有人加入房間，按 A 鍵並選{' '}
+                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
+                  1. はい
+                </code>
+                確認開始；進入房間後走到<strong>中央交換桌旁坐下</strong>，即可在本網頁點選要送出的寶可夢。
+              </li>
+            </ol>
+          ) : (
+            <ol className='list-decimal space-y-1.5 pl-4 leading-relaxed'>
+              <li>
+                <strong>Prerequisites</strong>: Make sure you have the Pokédex and at least{' '}
+                <strong>2 Pokémon</strong> in your Switch party, then click{' '}
+                <strong>「開始等待 Switch 連線」</strong> at the top-right first.
+              </li>
+              <li>
+                <strong>Go to the 2F Right Counter</strong>: Go upstairs in any Pokémon Center and
+                talk to the <strong>rightmost</strong> attendant at the{' '}
+                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
+                  DIRECT CORNER
+                </code>{' '}
+                (do <em>not</em> use the Union Room on the far left).
+              </li>
+              <li>
+                <strong>Select Trade Center (1st option)</strong>: Choose{' '}
+                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
+                  1. TRADE CENTER
+                </code>{' '}
+                (2nd option is Colosseum).
+              </li>
+              <li>
+                <strong>Save the Game (1st option)</strong>: When prompted to save, choose{' '}
+                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
+                  1. YES
+                </code>
+                .
+              </li>
+              <li>
+                <strong>Host the Room (2nd option)</strong>: Choose{' '}
+                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
+                  2. BECOME LEADER
+                </code>{' '}
+                (do <em>not</em> pick 1. JOIN GROUP — the ESP32 on this page will join your room).
+              </li>
+              <li>
+                <strong>Confirm &amp; Sit at the Table</strong>: When the web trainer joins your
+                group, press A and choose{' '}
+                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
+                  1. YES
+                </code>{' '}
+                to enter. Walk up to the <strong>trade table and sit down</strong>, then click a
+                Pokémon on this page to offer it.
+              </li>
+            </ol>
           )}
         </div>
 
@@ -277,26 +399,35 @@ export function TradeCenterView({
                   等待對方進入交換中心...
                 </div>
               ) : (
-                <div className='grid grid-cols-2 gap-2'>
+                <div className='grid grid-cols-3 gap-1.5 sm:grid-cols-6'>
                   {opponentParty.map((mon, idx) =>
                     mon ? (
                       <div
                         key={idx}
-                        className='flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2'
+                        title={`${mon.name} · Lv.${mon.level}`}
+                        className='group relative aspect-square overflow-hidden rounded-xl border-2 border-slate-200 bg-gradient-to-b from-slate-50/70 to-white'
                       >
-                        <img
-                          src={`${import.meta.env.BASE_URL}images/pmIcon/${mon.species}.png`}
-                          alt={mon.name}
-                          className='h-9 w-9 object-contain'
-                          style={{ imageRendering: 'pixelated' }}
-                        />
-                        <div className='min-w-0'>
-                          <div className='flex items-center gap-1 truncate text-xs font-bold text-slate-800'>
-                            {mon.name}
-                            {mon.isShiny && <Sparkles className='h-3 w-3 text-amber-500' />}
-                          </div>
-                          <div className='text-[10px] text-slate-500'>Lv.{mon.level}</div>
+                        <div className='flex h-full w-full items-center justify-center'>
+                          <img
+                            src={`${import.meta.env.BASE_URL}images/pmIcon/${mon.species}.png`}
+                            alt={mon.name}
+                            className='h-[72%] w-[72%] object-contain drop-shadow-[0_2px_3px_rgba(15,23,42,0.12)]'
+                            style={{ imageRendering: 'pixelated' }}
+                          />
                         </div>
+                        {mon.isShiny && (
+                          <div className='absolute top-1 left-1'>
+                            <span
+                              title='異色寶可夢'
+                              className='inline-flex shrink-0 rounded-md bg-amber-50/95 p-0.5 shadow-2xs ring-1 ring-amber-200/80 backdrop-blur-xs'
+                            >
+                              <Sparkles className='h-2.5 w-2.5 text-amber-500' />
+                            </span>
+                          </div>
+                        )}
+                        <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[11px] font-extrabold tracking-tight text-slate-700 [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]'>
+                          Lv.{mon.level}
+                        </span>
                       </div>
                     ) : null,
                   )}
@@ -319,35 +450,75 @@ export function TradeCenterView({
                 )}
               </div>
 
-              <div className='grid grid-cols-2 gap-2'>
+              <div className='grid grid-cols-3 gap-1.5 sm:grid-cols-6'>
                 {parsedParty.map((doc, idx) => {
                   if (!doc) return null;
                   const base = pokemonMap.get(doc.readOnly.nationalId);
+                  const pokemonName = base?.name.zh ?? `#${doc.readOnly.nationalId}`;
+                  const item = getGen3Item(doc.editable.heldItemId);
+                  const itemName = item ? item.name.zh : `#${doc.editable.heldItemId}`;
+                  const clickable = inTradeMenu && !isTradingAnim;
+
                   return (
                     <button
                       key={idx}
                       type='button'
-                      disabled={!inTradeMenu || isTradingAnim}
+                      disabled={!clickable}
                       onClick={() => sessionRef.current?.offerSlot(idx)}
+                      title={`${pokemonName} · Lv.${doc.readOnly.level}${
+                        doc.editable.heldItemId > 0 ? ` · 攜帶：${itemName}` : ''
+                      }`}
                       className={cn(
-                        'flex items-center gap-2 rounded-lg border bg-white p-2 text-left transition-all',
-                        inTradeMenu && !isTradingAnim
-                          ? 'cursor-pointer border-teal-300 hover:border-[#0d9488] hover:bg-teal-50'
-                          : 'cursor-not-allowed border-slate-200 opacity-60',
+                        'group relative aspect-square overflow-hidden rounded-xl border-2 text-left transition-all',
+                        clickable
+                          ? 'cursor-pointer border-slate-200 bg-gradient-to-b from-slate-50/70 to-white hover:border-[#0d9488] hover:from-teal-50/80 hover:to-emerald-50/60 hover:shadow-sm'
+                          : 'cursor-not-allowed border-slate-200 bg-gradient-to-b from-slate-50/70 to-white opacity-60',
                       )}
                     >
-                      <img
-                        src={`${import.meta.env.BASE_URL}images/pmIcon/${doc.readOnly.nationalId}.png`}
-                        alt={base?.name.zh ?? `#${doc.readOnly.nationalId}`}
-                        className='h-9 w-9 object-contain'
-                        style={{ imageRendering: 'pixelated' }}
-                      />
-                      <div className='min-w-0'>
-                        <div className='truncate text-xs font-bold text-slate-800'>
-                          {base?.name.zh ?? `#${doc.readOnly.nationalId}`}
-                        </div>
-                        <div className='text-[10px] text-[#0d9488]'>Lv.{doc.readOnly.level}</div>
+                      {/* Main Subject: Large Centered Pixel Sprite */}
+                      <div className='flex h-full w-full items-center justify-center'>
+                        <img
+                          src={`${import.meta.env.BASE_URL}images/pmIcon/${doc.readOnly.nationalId}.png`}
+                          alt={pokemonName}
+                          className={cn(
+                            'h-[72%] w-[72%] object-contain drop-shadow-[0_2px_3px_rgba(15,23,42,0.12)] transition-transform duration-150',
+                            clickable && 'group-hover:scale-110',
+                          )}
+                          style={{ imageRendering: 'pixelated' }}
+                        />
                       </div>
+
+                      {/* Top-left overlay: Shiny + Held Item Icon */}
+                      {(doc.readOnly.isShiny || doc.editable.heldItemId > 0) && (
+                        <div className='absolute top-1 left-1 flex items-center gap-0.5'>
+                          {doc.readOnly.isShiny && (
+                            <span
+                              title='異色寶可夢'
+                              className='shrink-0 rounded-md bg-amber-50/95 p-0.5 shadow-2xs ring-1 ring-amber-200/80 backdrop-blur-xs'
+                            >
+                              <Sparkles className='h-2.5 w-2.5 text-amber-500' />
+                            </span>
+                          )}
+                          {doc.editable.heldItemId > 0 && item && (
+                            <span
+                              title={`攜帶道具：${itemName}`}
+                              className='inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/85 shadow-2xs ring-1 ring-amber-200/70 backdrop-blur-xs'
+                            >
+                              <img
+                                src={`${import.meta.env.BASE_URL}images/gen3Item/${doc.editable.heldItemId}.png`}
+                                alt={itemName}
+                                className='h-4 w-4 object-contain'
+                                style={{ imageRendering: 'pixelated' }}
+                              />
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Bottom-center overlay: Level */}
+                      <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[11px] font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]'>
+                        Lv.{doc.readOnly.level}
+                      </span>
                     </button>
                   );
                 })}

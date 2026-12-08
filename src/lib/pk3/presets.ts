@@ -411,9 +411,7 @@ export function buildPresetPk3(presetId: string, lang: 'ja' | 'en' = 'en'): Uint
   const view = new DataView(buf.buffer);
 
   const pid = randomUint32();
-  const tid = 12345;
-  const sid = 54321;
-  const otid = ((sid << 16) | tid) >>> 0;
+  const otid = randomUint32();
   const isJp = lang === 'ja';
 
   view.setUint32(0x00, pid, true);

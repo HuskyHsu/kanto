@@ -28,9 +28,11 @@ export declare class EspDevice extends EventTarget {
   static requestPort(): Promise<unknown>;
 
   open(port: unknown): Promise<void>;
-  close(): Promise<void>;
+  close(): Promise<unknown>;
   command(text: string, timeoutMs?: number): Promise<string[]>;
   keyStatus(): Promise<KeyStatusFlags>;
-  setKeys(keys: Record<string, string>): Promise<KeyStatusFlags>;
+  storeKeys(keys: Record<string, string>): Promise<string[]>;
   sendAdapter(payload: Uint8Array): Promise<void>;
 }
+
+export declare function reopenPort(previous: unknown, attempts?: number): Promise<EspDevice | null>;

@@ -1,4 +1,4 @@
-import { EspDevice, type EspDeviceInfo, type KeyStatusFlags } from '@/lib/ldn/esp';
+import { EspDevice, reopenPort, type EspDeviceInfo, type KeyStatusFlags } from '@/lib/ldn/esp';
 import { flashBridge } from '@/lib/ldn/flash-esp';
 import { parseProdKeys } from '@/lib/ldn/keys';
 import { loadManifest, type FirmwareManifest } from '@/lib/ldn/manifest';
@@ -46,6 +46,9 @@ export function WirelessAdapterPanel({
     setStatusText(null);
     setBusy(true);
     try {
+      if (device) {
+        await device.close().catch(() => {});
+      }
       const port = await EspDevice.requestPort();
       const dev = new EspDevice();
       setStatusText('正在連接 ESP32...');
@@ -54,13 +57,24 @@ export function WirelessAdapterPanel({
         await inspectAndNotify(dev);
         setStatusText(null);
       } catch (openErr) {
-        // If firmware is missing/unresponsive, try flashing automatically or prompt user
         setStatusText(null);
+        const bootLog = (dev as unknown as { bootText?: string }).bootText?.trim();
+        console.warn('[ESP32] connect failed:', openErr, bootLog ? `\nbootText:\n${bootLog}` : '');
         await dev.close().catch(() => {});
         const msg = openErr instanceof Error ? openErr.message : String(openErr);
-        // Keep port reference by prompting flash directly
-        setError(`偵測不到橋接韌體或無法握手（${msg}）。若這是全新開發板，請直接點擊「燒錄橋接韌體」。`);
-        onConnected(Object.assign(dev, { port }), null, null);
+        const code = (openErr as { code?: string })?.code;
+        const detail = (openErr as { detail?: string })?.detail;
+        if (code === 'port-busy') {
+          setError(
+            `序列埠目前仍被佔用（${msg}）。若剛才曾熱重載或未正常斷開，請重新整理頁面（F5）後再按「連接 ESP32」（韌體已存在，無須重燒）。`,
+          );
+        } else {
+          // Keep port reference by prompting flash directly when firmware is missing/unresponsive
+          setError(
+            `偵測不到橋接韌體或無法握手（${msg}${detail ? `：${detail}` : ''}）。若這是全新開發板，請直接點擊「燒錄橋接韌體」。`,
+          );
+          onConnected(Object.assign(dev, { port }), null, null);
+        }
       }
     } catch (err) {
       if ((err as { name?: string })?.name !== 'NotFoundError') {
@@ -86,7 +100,7 @@ export function WirelessAdapterPanel({
     setFlashProgress(0);
     try {
       const port = device?.port ?? (await EspDevice.requestPort());
-      if (device?.attached) {
+      if (device) {
         await device.close().catch(() => {});
       }
       const manifestUrl = `${import.meta.env.BASE_URL}firmware/manifest.json`;
@@ -96,11 +110,15 @@ export function WirelessAdapterPanel({
         onProgress: (p) => setFlashProgress(p),
       });
       setStatusText(`燒錄完成（${res.chip} v${res.version}），正在重新連線...`);
-      const freshDev = new EspDevice();
-      await freshDev.open(port);
+      setFlashProgress(null);
+      const freshDev = await reopenPort(port);
+      if (!freshDev) {
+        throw new Error('韌體已燒錄完成，但重新連線逾時，請按一下開發板上的 RESET 鍵或重新插拔後再按「連接 ESP32」。');
+      }
       await inspectAndNotify(freshDev);
       setStatusText(null);
     } catch (err) {
+      setStatusText(null);
       setError(err instanceof Error ? err.message : '韌體燒錄失敗，請確認已按住 BOOT 鍵進入下載模式或已安裝驅動。');
     } finally {
       setFlashProgress(null);
@@ -121,10 +139,15 @@ export function WirelessAdapterPanel({
         );
       }
       setStatusText('正在將 LDN 金鑰寫入 ESP32 NVS...');
-      const nextStatus = await device.setKeys(parsed.keys);
+      const rejected = await device.storeKeys(parsed.keys);
+      if (rejected.length > 0) {
+        throw new Error(`部分金鑰寫入失敗：${rejected.join(', ')}`);
+      }
+      const nextStatus = await device.keyStatus();
       onKeyStatusUpdated(nextStatus);
       setStatusText(null);
     } catch (err) {
+      setStatusText(null);
       setError(err instanceof Error ? err.message : '寫入金鑰失敗。');
     } finally {
       setBusy(false);

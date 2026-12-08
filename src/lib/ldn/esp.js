@@ -22,11 +22,11 @@ const BOOT_SIGNS = /LDN_READY|ldn_bridge|rst:0x|ESP-ROM:|I \(\d+\) boot:/;
 // Panic output printed before a crash reboot.
 const CRASH_LINES = /^(Guru Meditation Error.*|abort\(\).*|ESP_ERROR_CHECK failed.*|assert failed.*|Backtrace:.*|Stack smashing.*|Task watchdog.*|E \(\d+\) task_wdt.*|Core +\d+ register dump:.*|PC +: .*|.*Interrupt wdt timeout.*)$/gm;
 
-// Native USB ignores the baud rate. Behind a USB-UART bridge the console runs at 921600,
-// needed for adapter traffic. The browser cannot change an open port's rate, so 115200 is
-// tried second (older firmware, ROM, readable boot banners).
+// Native USB ignores the baud rate. Behind a USB-UART bridge the console runs at 460800
+// (custom-built for classic ESP32 boards whose USB-UART bridge drops bytes at 921600).
+// The browser cannot change an open port's rate, so 115200 is tried second.
 const NATIVE_VENDOR_ID = 0x303a;
-export const FAST_BAUD = 921600;
+export const FAST_BAUD = 460800;
 const SLOW_BAUD = 115200;
 
 function isNativeUsb(port) {
@@ -104,7 +104,7 @@ export class EspDevice extends EventTarget {
             // A dev board can be left in the ROM's download mode by the way the operating
             // system moved DTR and RTS as the port opened; its 115200 output is unreadable
             // here. Restarting it into its firmware is the one way to know.
-            if (rates[i] === FAST_BAUD && !this.readEnded && failure.code !== 'crash-loop') {
+            if ((rates[i] === FAST_BAUD || this.bootText.length === 0) && !this.readEnded && failure.code !== 'crash-loop') {
                 try {
                     await this.resetChip();
                     await this.attach(true);
@@ -133,6 +133,9 @@ export class EspDevice extends EventTarget {
     }
 
     async openPort(port, baudRate) {
+        if (port.readable || port.writable) {
+            try { await port.close(); } catch {}
+        }
         await port.open({ baudRate, bufferSize: 65536 });
         this.baudRate = baudRate;
         this.port = port;
@@ -201,7 +204,10 @@ export class EspDevice extends EventTarget {
         if (project && !project.startsWith('ldn_bridge')) return false;
         // Recent boot output only: this firmware answers ~1 s after reset, other firmware never.
         if (BOOT_SIGNS.test(text)) return Date.now() - this.bootSignAt < 3000;
-        return lastChance && attempt === 0 && text.length === 0;
+        // At FAST_BAUD (921600), the 115200 ROM bootloader produces garbled bytes before the
+        // firmware switches baud and prints LDN_READY, so non-empty bootText must not cut off
+        // the retry before the firmware finishes booting.
+        return lastChance && attempt < 2;
     }
 
     // Explains a failed handshake from the chip's output: ROM download mode, or firmware that
