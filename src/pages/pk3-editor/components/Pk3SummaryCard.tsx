@@ -21,6 +21,15 @@ const STAT_SHORT_ZH: Record<string, string> = {
   spd: '特防',
 };
 
+const GEN3_LANGUAGES: Record<number, { code: string; label: string }> = {
+  1: { code: 'JPN', label: '日文' },
+  2: { code: 'ENG', label: '英文' },
+  3: { code: 'FRE', label: '法文' },
+  4: { code: 'ITA', label: '義文' },
+  5: { code: 'GER', label: '德文' },
+  7: { code: 'SPA', label: '西文' },
+};
+
 export function Pk3SummaryCard({
   doc,
   pokemonBase,
@@ -30,6 +39,10 @@ export function Pk3SummaryCard({
   const { displayLanguage } = useLanguage();
   const { readOnly } = doc;
   const nature = GEN3_NATURES[readOnly.natureIndex];
+  const langInfo = GEN3_LANGUAGES[readOnly.language] ?? {
+    code: `#${readOnly.language}`,
+    label: `語言 #${readOnly.language}`,
+  };
   const displayName = pokemonDetail?.name ?? pokemonBase?.name ?? {
     zh: `#${readOnly.nationalId}`,
     en: `Pokemon #${readOnly.nationalId}`,
@@ -75,18 +88,18 @@ export function Pk3SummaryCard({
         )}
       >
         <div className='flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2'>
-          <span className='font-press-start rounded bg-slate-900/75 px-1.5 py-0.5 text-[10px] text-white'>
-            #{String(readOnly.nationalId).padStart(3, '0')}
-          </span>
           <h2 className='text-base font-bold text-slate-900 sm:text-lg'>{displayName.zh}</h2>
-          <span className='text-xs font-medium text-slate-700'>
+          <span className='text-xs font-medium text-slate-700/85'>
             ({displayName[displayLanguage]})
           </span>
-          <span className='font-press-start rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#115e59] shadow-xs'>
-            Lv.{readOnly.level}
+          <span
+            title={`國籍／語言：${langInfo.label} (${langInfo.code})`}
+            className='inline-flex h-5 items-center rounded bg-white/85 px-1.5 pt-px font-mono text-[11px] font-bold leading-none text-slate-700 shadow-2xs ring-1 ring-black/5'
+          >
+            {langInfo.code}
           </span>
           {readOnly.isShiny && (
-            <span className='inline-flex items-center gap-1 rounded-md bg-amber-400/90 px-1.5 py-0.5 text-[10px] font-bold text-amber-950 shadow-xs'>
+            <span className='inline-flex h-5 items-center gap-0.5 rounded bg-amber-300/95 px-1.5 pt-px text-[11px] font-bold leading-none text-amber-950 shadow-2xs ring-1 ring-amber-500/20'>
               <Sparkles className='h-3 w-3' /> ★
             </span>
           )}
@@ -116,9 +129,15 @@ export function Pk3SummaryCard({
           {/* Left: Sprite + Trainer Memo (stretches to match right IV box height on md+) */}
           <div className='flex min-w-0 flex-1 items-stretch gap-3.5 sm:gap-4'>
             {/* Framed Sprite Window */}
-            <div className='relative flex h-28 w-28 shrink-0 items-center justify-center rounded-xl border-2 border-slate-200 bg-slate-50 shadow-inner sm:h-32 sm:w-32 md:h-auto md:w-40'>
+            <div className='relative flex min-h-28 w-28 shrink-0 items-center justify-center rounded-xl border-2 border-slate-200 bg-slate-50 shadow-inner sm:min-h-32 sm:w-32 md:w-40'>
+              <span className='absolute top-1.5 left-2 font-mono text-[11px] font-bold text-slate-400'>
+                #{String(readOnly.nationalId).padStart(3, '0')}
+              </span>
+              <span className='absolute top-1.5 right-2 font-mono text-xs font-extrabold text-[#0f766e]'>
+                Lv.{readOnly.level}
+              </span>
               <div
-                className='h-24 w-24 bg-contain bg-center bg-no-repeat sm:h-28 sm:w-28 md:h-32 md:w-32'
+                className='h-24 w-24 -scale-x-100 bg-contain bg-center bg-no-repeat sm:h-28 sm:w-28 md:h-32 md:w-32'
                 style={{
                   backgroundImage: `url(${spritePath})`,
                   imageRendering: 'pixelated',

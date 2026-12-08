@@ -347,6 +347,7 @@ export default function Pk3EditorPage() {
           setSelectedLocation({ area: 'box', id });
           setActiveTab('editor');
         }}
+        onClearSelection={() => setSelectedLocation(null)}
         onAddPk3Bytes={handleAddPk3Bytes}
         onMovePartyToBox={handleMovePartyToBox}
         onMoveBoxToParty={handleMoveBoxToParty}

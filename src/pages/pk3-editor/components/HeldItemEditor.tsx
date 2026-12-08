@@ -9,11 +9,26 @@ interface HeldItemEditorProps {
   onChange: (itemId: number) => void;
 }
 
-type ItemCategoryTab = Exclude<Gen3Item['category'], 'none' | 'medicine'>;
+type ItemTab = 'battle_effect' | 'type_boost' | 'training' | 'stone' | 'tm';
 
-const CATEGORIES: { key: ItemCategoryTab; label: string }[] = [
-  { key: 'battle', label: '對戰道具' },
-  { key: 'berry', label: '樹果' },
+const TRAINING_IDS = new Set([181, 182, 184, 189, 194, 195, 197]);
+const TYPE_BOOST_IDS = new Set([
+  188, 199, 201, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217,
+]);
+
+function getItemTab(item: Gen3Item | undefined): ItemTab {
+  if (!item) return 'battle_effect';
+  if (item.category === 'stone') return 'stone';
+  if (item.category === 'tm') return 'tm';
+  if (TRAINING_IDS.has(item.id)) return 'training';
+  if (TYPE_BOOST_IDS.has(item.id)) return 'type_boost';
+  return 'battle_effect';
+}
+
+const CATEGORIES: { key: ItemTab; label: string }[] = [
+  { key: 'battle_effect', label: '對戰效果' },
+  { key: 'type_boost', label: '屬性強化' },
+  { key: 'training', label: '培育道具' },
   { key: 'stone', label: '進化石' },
   { key: 'tm', label: '招式學習器' },
 ];
@@ -26,18 +41,19 @@ export function HeldItemEditor({
   const { displayLanguage } = useLanguage();
   const currentItem = getGen3Item(heldItemId);
 
-  const [category, setCategory] = useState<ItemCategoryTab>(() => {
-    const cat = currentItem?.category;
-    if (cat === 'battle' || cat === 'berry' || cat === 'stone' || cat === 'tm') {
-      return cat;
-    }
-    return 'battle';
-  });
+  const [category, setCategory] = useState<ItemTab>(() => getItemTab(currentItem));
 
   const isUnlistedOriginal = heldItemId === originalHeldItemId && !currentItem;
 
   const filteredItems = useMemo(() => {
-    return GEN3_ITEMS.filter((item) => item.id === 0 || item.category === category);
+    return GEN3_ITEMS.filter((item) => {
+      if (item.id === 0) return true;
+      if (category === 'stone' || category === 'tm') return item.category === category;
+      if (item.category !== 'battle') return false;
+      if (category === 'training') return TRAINING_IDS.has(item.id);
+      if (category === 'type_boost') return TYPE_BOOST_IDS.has(item.id);
+      return !TRAINING_IDS.has(item.id) && !TYPE_BOOST_IDS.has(item.id);
+    });
   }, [category]);
 
   return (
@@ -90,7 +106,7 @@ export function HeldItemEditor({
           )}
           {currentItem &&
             currentItem.id !== 0 &&
-            currentItem.category !== category && (
+            getItemTab(currentItem) !== category && (
               <option value={currentItem.id}>
                 [目前持有] {currentItem.name.zh} ({currentItem.name[displayLanguage]}) [ID: {currentItem.id}]
               </option>

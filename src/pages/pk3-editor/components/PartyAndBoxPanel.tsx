@@ -10,7 +10,6 @@ import {
   ArrowUpFromLine,
   Box,
   Download,
-  Package,
   Plus,
   Sparkles,
   Trash2,
@@ -25,6 +24,7 @@ interface PartyAndBoxPanelProps {
   pokemonList: Pokemon[];
   onSelectPartySlot: (index: number) => void;
   onSelectBoxEntry: (id: string) => void;
+  onClearSelection?: () => void;
   onAddPk3Bytes: (bytes: Uint8Array, source: 'preset' | 'upload') => void;
   onMovePartyToBox: (index: number) => void;
   onMoveBoxToParty: (id: string) => void;
@@ -34,12 +34,11 @@ interface PartyAndBoxPanelProps {
   onImportBackup: (file: File) => void;
 }
 
-const PRESET_GROUPS: { key: PresetCategory; label: string }[] = [
-  { key: 'starter', label: '御三家' },
-  { key: 'ditto', label: '百變怪' },
-  { key: 'fossil', label: '化石' },
-  { key: 'dojo', label: '格鬥道場' },
-  { key: 'gift', label: '禮物' },
+const PRESET_GROUPS: { key: string; label: string; categories: PresetCategory[] }[] = [
+  { key: 'starter', label: '御三家', categories: ['starter'] },
+  { key: 'fossil', label: '化石', categories: ['fossil'] },
+  { key: 'special', label: '特殊', categories: ['ditto', 'gift'] },
+  { key: 'dojo', label: '格鬥道場', categories: ['dojo'] },
 ];
 
 const EXCLUSIVE_PAIRS: readonly [string, string][] = [
@@ -52,6 +51,38 @@ const EXCLUSIVE_PAIRS: readonly [string, string][] = [
   ['electabuzz', 'magmar'],
 ];
 
+const PokeballBadgeIcon = ({ className }: { className?: string }) => (
+  <svg
+    viewBox='0 0 24 24'
+    className={cn('h-3 w-3 shrink-0', className)}
+    fill='none'
+    xmlns='http://www.w3.org/2000/svg'
+    aria-hidden='true'
+  >
+    <path d='M2.5 12a9.5 9.5 0 0 1 19 0h-6.7a2.8 2.8 0 0 0-5.6 0H2.5z' fill='#ef4444' />
+    <path d='M2.5 12a9.5 9.5 0 0 0 19 0h-6.7a2.8 2.8 0 0 1-5.6 0H2.5z' fill='#ffffff' />
+    <circle cx='12' cy='12' r='9.5' stroke='#334155' strokeWidth='2' />
+    <line x1='2.5' y1='12' x2='21.5' y2='12' stroke='#334155' strokeWidth='2' />
+    <circle cx='12' cy='12' r='3' fill='#ffffff' stroke='#334155' strokeWidth='2' />
+  </svg>
+);
+
+const Preset8BitIcon = ({ nationalId, alt }: { nationalId: number; alt: string }) => (
+  <span
+    role='img'
+    aria-label={alt}
+    className='relative inline-flex h-8 w-8 shrink-0 items-center justify-center'
+  >
+    <span
+      style={{
+        backgroundImage: `url(${import.meta.env.BASE_URL}images/pmIcon8Bit/${nationalId}.png)`,
+        transform: 'scale(0.5)',
+      }}
+      className='switchingLeftRight pointer-events-none absolute top-[calc(50%-3px)] left-1/2 -translate-x-1/2 -translate-y-1/2'
+    />
+  </span>
+);
+
 export function PartyAndBoxPanel({
   partyHex,
   box,
@@ -59,6 +90,7 @@ export function PartyAndBoxPanel({
   pokemonList,
   onSelectPartySlot,
   onSelectBoxEntry,
+  onClearSelection,
   onAddPk3Bytes,
   onMovePartyToBox,
   onMoveBoxToParty,
@@ -131,7 +163,10 @@ export function PartyAndBoxPanel({
   };
 
   return (
-    <div className='overflow-hidden rounded-2xl border-2 border-[#34925e] bg-white shadow-[3px_3px_0_0_rgba(52,146,94,0.18)]'>
+    <div
+      onClick={() => onClearSelection?.()}
+      className='overflow-hidden rounded-2xl border-2 border-[#34925e] bg-white shadow-[3px_3px_0_0_rgba(52,146,94,0.18)]'
+    >
       {/* Header */}
       <div className='flex flex-wrap items-center justify-between gap-2 border-b border-teal-100 bg-[#dcf1f1]/70 px-4 py-3'>
         <div>
@@ -165,7 +200,10 @@ export function PartyAndBoxPanel({
           />
           <button
             type='button'
-            onClick={() => fileInputRef.current?.click()}
+            onClick={(e) => {
+              e.stopPropagation();
+              fileInputRef.current?.click();
+            }}
             className='inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#115e59] hover:bg-teal-50'
           >
             <Upload className='h-3.5 w-3.5' />
@@ -174,7 +212,10 @@ export function PartyAndBoxPanel({
 
           <button
             type='button'
-            onClick={() => setShowPresets((v) => !v)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowPresets((v) => !v);
+            }}
             className={cn(
               'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors',
               showPresets
@@ -188,7 +229,10 @@ export function PartyAndBoxPanel({
 
           <button
             type='button'
-            onClick={() => setShowBox((v) => !v)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowBox((v) => !v);
+            }}
             className={cn(
               'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors',
               showBox
@@ -209,7 +253,7 @@ export function PartyAndBoxPanel({
       )}
 
       {/* 6 Party Slots */}
-      <div className='grid grid-cols-2 gap-2.5 p-3.5 sm:grid-cols-3 md:grid-cols-6'>
+      <div className='grid grid-cols-3 gap-2 p-2.5 sm:gap-2.5 sm:p-3.5 lg:grid-cols-6'>
         {parsedParty.map((doc, idx) => {
           const isSelected =
             selectedLocation?.area === 'party' && selectedLocation.index === idx;
@@ -218,100 +262,131 @@ export function PartyAndBoxPanel({
               <button
                 key={idx}
                 type='button'
-                onClick={() => setShowPresets(true)}
-                className='flex min-h-[92px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-2 text-slate-400 transition-colors hover:border-teal-300 hover:bg-teal-50/30 hover:text-[#0d9488]'
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowPresets(true);
+                }}
+                className='flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-1.5 text-slate-400 transition-colors hover:border-teal-300 hover:bg-teal-50/30 hover:text-[#0d9488] sm:p-2'
               >
                 <Plus className='h-4 w-4' />
-                <span className='text-[11px] font-medium'>空槽 #{idx + 1}</span>
+                <span className='text-[10px] font-medium sm:text-[11px]'>空槽 #{idx + 1}</span>
               </button>
             );
           }
 
           const base = pokemonMap.get(doc.readOnly.nationalId);
+          const pokemonName = base?.name.zh ?? `#${doc.readOnly.nationalId}`;
           const item = getGen3Item(doc.editable.heldItemId);
+          const itemName = item ? item.name.zh : `#${doc.editable.heldItemId}`;
           const hex = partyHex[idx]!;
 
           return (
             <div
               key={idx}
-              onClick={() => onSelectPartySlot(idx)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectPartySlot(idx);
+              }}
+              title={`${pokemonName} · Lv.${doc.readOnly.level}${
+                doc.editable.heldItemId > 0 ? ` · 攜帶：${itemName}` : ''
+              }`}
               className={cn(
-                'group relative flex cursor-pointer flex-col justify-between rounded-xl border-2 p-2 transition-all',
+                'group relative aspect-square cursor-pointer overflow-hidden rounded-xl border-2 transition-all',
                 isSelected
-                  ? 'border-[#0d9488] bg-teal-50/70 shadow-sm'
-                  : 'border-slate-200 bg-white hover:border-teal-300',
+                  ? 'border-[#0d9488] bg-gradient-to-b from-teal-50/90 to-emerald-50/60 shadow-sm'
+                  : 'border-slate-200 bg-gradient-to-b from-slate-50/70 to-white hover:border-teal-300 hover:from-teal-50/40',
               )}
             >
-              <div className='flex items-start justify-between'>
-                <span className='rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500'>
-                  #{idx + 1}
-                </span>
-                <div className='flex items-center gap-1'>
-                  {doc.readOnly.isShiny && <Sparkles className='h-3 w-3 text-amber-500' />}
-                  <button
-                    type='button'
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDownloadDoc(doc, hex);
-                    }}
-                    className='rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-[#0d9488]'
-                    title='下載 .pk3'
-                  >
-                    <Download className='h-3 w-3' />
-                  </button>
-                  <button
-                    type='button'
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onMovePartyToBox(idx);
-                      setShowBox(true);
-                    }}
-                    className='rounded p-0.5 text-slate-400 hover:bg-teal-100 hover:text-[#115e59]'
-                    title='移至電腦箱'
-                  >
-                    <Box className='h-3 w-3' />
-                  </button>
-                  <button
-                    type='button'
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRemovePartySlot(idx);
-                    }}
-                    className='rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600'
-                    title='刪除'
-                  >
-                    <Trash2 className='h-3 w-3' />
-                  </button>
-                </div>
-              </div>
-
-              <div className='my-1 flex items-center gap-2'>
+              {/* Main Subject: Large Centered Pixel Sprite */}
+              <div className='flex h-full w-full items-center justify-center'>
                 <img
                   src={`${import.meta.env.BASE_URL}images/pmIcon/${doc.readOnly.nationalId}.png`}
-                  alt={base?.name.zh ?? `#${doc.readOnly.nationalId}`}
-                  className='h-10 w-10 shrink-0 object-contain'
+                  alt={pokemonName}
+                  className='h-[74%] w-[74%] object-contain drop-shadow-[0_2px_3px_rgba(15,23,42,0.12)] transition-transform duration-150 group-hover:scale-110'
                   style={{ imageRendering: 'pixelated' }}
                 />
-                <div className='min-w-0'>
-                  <div className='truncate text-xs font-bold text-slate-800'>
-                    {base?.name.zh ?? `#${doc.readOnly.nationalId}`}
-                  </div>
-                  <div className='text-[10px] font-semibold text-[#0d9488]'>
-                    Lv.{doc.readOnly.level}
-                  </div>
-                </div>
               </div>
 
-              <div className='truncate text-[10px] text-slate-500'>
-                {doc.editable.heldItemId > 0 ? (
-                  <span className='inline-flex items-center gap-0.5 text-amber-700'>
-                    <Package className='h-2.5 w-2.5 shrink-0' />
-                    {item ? item.name.zh : `#${doc.editable.heldItemId}`}
-                  </span>
-                ) : (
-                  <span className='text-slate-400'>無攜帶道具</span>
+              {/* Top-left overlay: Shiny + Held Item Icon (only when present) */}
+              {(doc.readOnly.isShiny || doc.editable.heldItemId > 0) && (
+                <div className='absolute top-1.5 left-1.5 flex items-center gap-1'>
+                  {doc.readOnly.isShiny && (
+                    <span
+                      title='異色寶可夢'
+                      className='shrink-0 rounded-md bg-amber-50/95 p-0.5 shadow-2xs ring-1 ring-amber-200/80 backdrop-blur-xs'
+                    >
+                      <Sparkles className='h-2.5 w-2.5 text-amber-500' />
+                    </span>
+                  )}
+                  {doc.editable.heldItemId > 0 && (
+                    <span
+                      title={`攜帶道具：${itemName}`}
+                      className='inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/85 shadow-2xs ring-1 ring-amber-200/70 backdrop-blur-xs'
+                    >
+                      {item ? (
+                        <img
+                          src={`${import.meta.env.BASE_URL}images/gen3Item/${doc.editable.heldItemId}.png`}
+                          alt={itemName}
+                          className='h-[30px] w-[30px] object-contain'
+                          style={{ imageRendering: 'pixelated' }}
+                        />
+                      ) : (
+                        <PokeballBadgeIcon className='h-4 w-4' />
+                      )}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Top-right overlay: Floating Action Bar */}
+              <div
+                className={cn(
+                  'absolute top-1 right-1 flex h-7 items-center gap-0.5 rounded-lg bg-white/90 px-0.5 shadow-2xs ring-1 ring-slate-200/80 backdrop-blur-xs transition-opacity sm:top-1.5 sm:right-1.5 sm:h-8 sm:px-1',
+                  isSelected
+                    ? 'opacity-100'
+                    : 'pointer-events-none opacity-0 sm:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
                 )}
+              >
+                <button
+                  type='button'
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDownloadDoc(doc, hex);
+                  }}
+                  className='rounded-md p-0.5 text-slate-500 hover:bg-slate-100 hover:text-[#0d9488] sm:p-1'
+                  title='下載 .pk3'
+                >
+                  <Download className='h-3.5 w-3.5' />
+                </button>
+                <button
+                  type='button'
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onMovePartyToBox(idx);
+                    setShowBox(true);
+                  }}
+                  className='rounded-md p-0.5 text-slate-500 hover:bg-teal-50 hover:text-[#115e59] sm:p-1'
+                  title='移至電腦箱'
+                >
+                  <Box className='h-3.5 w-3.5' />
+                </button>
+                <button
+                  type='button'
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemovePartySlot(idx);
+                  }}
+                  className='rounded-md p-0.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 sm:p-1'
+                  title='刪除'
+                >
+                  <Trash2 className='h-3.5 w-3.5' />
+                </button>
               </div>
+
+              {/* Bottom-center overlay: Pure typographic Level over lower half of sprite */}
+              <span className='pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 font-mono text-xs font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]'>
+                Lv.{doc.readOnly.level}
+              </span>
             </div>
           );
         })}
@@ -319,29 +394,27 @@ export function PartyAndBoxPanel({
 
       {/* Presets Drawer */}
       {showPresets && (
-        <div className='border-t border-teal-100 bg-slate-50/80 p-3 space-y-2'>
-          <div className='flex items-center justify-between'>
-            <span className='text-xs font-bold text-[#115e59]'>
-              預設寶可夢（點擊加入隊伍 · 國籍：{displayLanguage === 'ja' ? '日文' : '英文'}）
-            </span>
-            <button
-              type='button'
-              onClick={() => setShowPresets(false)}
-              className='text-xs text-slate-500 hover:text-slate-700'
-            >
-              收合
-            </button>
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className='border-t border-teal-100 bg-slate-50/80 p-3 space-y-2'
+        >
+          <div className='text-xs font-bold text-[#115e59]'>
+            預設寶可夢（點擊加入隊伍 · 國籍：{displayLanguage === 'ja' ? '日文' : '英文'}）
           </div>
 
-          <div className='space-y-1.5'>
-            {PRESET_GROUPS.map((group) => {
-              const items = GEN1_PRESETS.filter((p) => p.category === group.key);
-              return (
-                <div key={group.key} className='flex flex-wrap items-center gap-1.5'>
-                  <span className='w-14 shrink-0 text-[11px] font-semibold text-slate-500'>
-                    {group.label}
-                  </span>
-                  <div className='flex flex-wrap gap-1.5'>
+          <div className='space-y-2'>
+            {/* Segmented Group Bars: [ Group Label | Mon 1 | Mon 2 ... ] */}
+            <div className='flex flex-wrap items-center gap-2'>
+              {PRESET_GROUPS.map((group) => {
+                const items = GEN1_PRESETS.filter((p) => group.categories.includes(p.category));
+                return (
+                  <div
+                    key={group.key}
+                    className='inline-flex flex-wrap items-stretch divide-x divide-slate-200/80 overflow-hidden rounded-lg border border-slate-200/90 bg-white shadow-2xs'
+                  >
+                    <span className='flex items-center bg-slate-100/80 px-2.5 text-[11px] font-bold text-slate-600'>
+                      {group.label}
+                    </span>
                     {items.map((preset) => (
                       <button
                         key={preset.id}
@@ -349,28 +422,23 @@ export function PartyAndBoxPanel({
                         onClick={() =>
                           onAddPk3Bytes(buildPresetPk3(preset.id, displayLanguage), 'preset')
                         }
-                        className='inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-800 shadow-2xs transition-colors hover:border-[#0d9488] hover:bg-teal-50/50'
+                        className='flex w-[98px] items-center justify-start gap-1 px-1.5 py-0.5 text-xs font-medium text-slate-800 transition-colors hover:bg-teal-50/70'
                       >
-                        <img
-                          src={`${import.meta.env.BASE_URL}images/pmIcon/${preset.nationalId}.png`}
-                          alt={preset.nameZh}
-                          className='h-5 w-5 object-contain'
-                          style={{ imageRendering: 'pixelated' }}
-                        />
-                        <span>{preset.nameZh}</span>
+                        <Preset8BitIcon nationalId={preset.nationalId} alt={preset.nameZh} />
+                        <span className='truncate'>{preset.nameZh}</span>
                       </button>
                     ))}
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
 
-            {/* Paired FireRed / LeafGreen Exclusives (compact) */}
-            <div className='flex flex-col gap-1.5 sm:flex-row sm:items-start'>
-              <span className='w-14 shrink-0 pt-1 text-[11px] font-semibold text-slate-500'>
+            {/* Paired FireRed / LeafGreen Exclusives (4-column uniform split cards) */}
+            <div className='flex flex-col gap-1.5 border-t border-slate-200/70 pt-2 sm:flex-row sm:items-start'>
+              <span className='w-12 shrink-0 pt-1.5 text-[11px] font-semibold text-slate-500'>
                 版本限定
               </span>
-              <div className='flex flex-wrap gap-1.5'>
+              <div className='grid flex-1 grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3'>
                 {EXCLUSIVE_PAIRS.map(([frId, lgId]) => {
                   const fr = GEN1_PRESETS.find((p) => p.id === frId);
                   const lg = GEN1_PRESETS.find((p) => p.id === lgId);
@@ -378,7 +446,7 @@ export function PartyAndBoxPanel({
                   return (
                     <div
                       key={`${frId}-${lgId}`}
-                      className='inline-flex items-center gap-1 rounded-lg border border-slate-200/90 bg-white p-1'
+                      className='grid grid-cols-2 divide-x divide-slate-200/80 overflow-hidden rounded-lg border border-slate-200/90 bg-white shadow-2xs'
                     >
                       <button
                         type='button'
@@ -386,21 +454,11 @@ export function PartyAndBoxPanel({
                           onAddPk3Bytes(buildPresetPk3(fr.id, displayLanguage), 'preset')
                         }
                         title={`火紅限定 · ${fr.nameZh} Lv.${fr.level}`}
-                        className='inline-flex items-center gap-1 rounded-md bg-rose-50/70 px-1.5 py-0.5 text-xs font-medium text-slate-800 transition-colors hover:bg-rose-100'
+                        className='flex items-center justify-start gap-1 bg-rose-50/90 px-2 py-0.5 text-xs font-medium text-rose-950 transition-colors hover:bg-rose-100'
                       >
-                        <span className='rounded bg-rose-500 px-1 text-[9px] font-bold text-white'>
-                          紅
-                        </span>
-                        <img
-                          src={`${import.meta.env.BASE_URL}images/pmIcon/${fr.nationalId}.png`}
-                          alt={fr.nameZh}
-                          className='h-5 w-5 object-contain'
-                          style={{ imageRendering: 'pixelated' }}
-                        />
-                        <span>{fr.nameZh}</span>
+                        <Preset8BitIcon nationalId={fr.nationalId} alt={fr.nameZh} />
+                        <span className='truncate'>{fr.nameZh}</span>
                       </button>
-
-                      <span className='text-[10px] text-slate-400'>⇄</span>
 
                       <button
                         type='button'
@@ -408,18 +466,10 @@ export function PartyAndBoxPanel({
                           onAddPk3Bytes(buildPresetPk3(lg.id, displayLanguage), 'preset')
                         }
                         title={`葉綠限定 · ${lg.nameZh} Lv.${lg.level}`}
-                        className='inline-flex items-center gap-1 rounded-md bg-emerald-50/70 px-1.5 py-0.5 text-xs font-medium text-slate-800 transition-colors hover:bg-emerald-100'
+                        className='flex items-center justify-start gap-1 bg-emerald-50/90 px-2 py-0.5 text-xs font-medium text-emerald-950 transition-colors hover:bg-emerald-100'
                       >
-                        <span className='rounded bg-emerald-600 px-1 text-[9px] font-bold text-white'>
-                          綠
-                        </span>
-                        <img
-                          src={`${import.meta.env.BASE_URL}images/pmIcon/${lg.nationalId}.png`}
-                          alt={lg.nameZh}
-                          className='h-5 w-5 object-contain'
-                          style={{ imageRendering: 'pixelated' }}
-                        />
-                        <span>{lg.nameZh}</span>
+                        <Preset8BitIcon nationalId={lg.nationalId} alt={lg.nameZh} />
+                        <span className='truncate'>{lg.nameZh}</span>
                       </button>
                     </div>
                   );
@@ -451,14 +501,20 @@ export function PartyAndBoxPanel({
               />
               <button
                 type='button'
-                onClick={onExportBackup}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onExportBackup();
+                }}
                 className='rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100'
               >
                 匯出備份 JSON
               </button>
               <button
                 type='button'
-                onClick={() => backupInputRef.current?.click()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  backupInputRef.current?.click();
+                }}
                 className='rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100'
               >
                 匯入備份 JSON
@@ -471,38 +527,80 @@ export function PartyAndBoxPanel({
               電腦箱目前為空；從 Switch 交換收到的寶可夢或隊伍移入的寶可夢會存放在此
             </div>
           ) : (
-            <div className='grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6'>
+            <div className='grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-8'>
               {parsedBox.map(({ entry, doc }) => {
                 const base = pokemonMap.get(doc.readOnly.nationalId);
+                const pokemonName = base?.name.zh ?? `#${doc.readOnly.nationalId}`;
+                const item = getGen3Item(doc.editable.heldItemId);
+                const itemName = item ? item.name.zh : `#${doc.editable.heldItemId}`;
                 const isSelected =
                   selectedLocation?.area === 'box' && selectedLocation.id === entry.id;
                 return (
                   <div
                     key={entry.id}
-                    onClick={() => onSelectBoxEntry(entry.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectBoxEntry(entry.id);
+                    }}
+                    title={`${pokemonName} · Lv.${doc.readOnly.level}${
+                      doc.editable.heldItemId > 0 ? ` · 攜帶：${itemName}` : ''
+                    }`}
                     className={cn(
-                      'cursor-pointer rounded-xl border bg-white p-2 transition-all',
+                      'group relative aspect-square cursor-pointer overflow-hidden rounded-xl border-2 transition-all',
                       isSelected
-                        ? 'border-[#0d9488] bg-teal-50/70'
-                        : 'border-slate-200 hover:border-teal-300',
+                        ? 'border-[#0d9488] bg-gradient-to-b from-teal-50/90 to-emerald-50/60 shadow-sm'
+                        : 'border-slate-200 bg-gradient-to-b from-slate-50/70 to-white hover:border-teal-300 hover:from-teal-50/40',
                     )}
                   >
-                    <div className='flex items-center gap-1.5'>
+                    {/* Main Subject: Centered Pixel Sprite */}
+                    <div className='flex h-full w-full items-center justify-center'>
                       <img
                         src={`${import.meta.env.BASE_URL}images/pmIcon/${doc.readOnly.nationalId}.png`}
-                        alt={base?.name.zh ?? `#${doc.readOnly.nationalId}`}
-                        className='h-9 w-9 object-contain'
+                        alt={pokemonName}
+                        className='h-[72%] w-[72%] object-contain drop-shadow-[0_2px_3px_rgba(15,23,42,0.12)] transition-transform duration-150 group-hover:scale-110'
                         style={{ imageRendering: 'pixelated' }}
                       />
-                      <div className='min-w-0 flex-1'>
-                        <div className='truncate text-xs font-bold text-slate-800'>
-                          {base?.name.zh ?? `#${doc.readOnly.nationalId}`}
-                        </div>
-                        <div className='text-[10px] text-slate-500'>Lv.{doc.readOnly.level}</div>
-                      </div>
                     </div>
 
-                    <div className='mt-2 flex items-center justify-end gap-1 border-t border-slate-100 pt-1.5'>
+                    {/* Top-left overlay: Shiny + Held Item Icon */}
+                    {(doc.readOnly.isShiny || doc.editable.heldItemId > 0) && (
+                      <div className='absolute top-1 left-1 flex items-center gap-0.5'>
+                        {doc.readOnly.isShiny && (
+                          <span
+                            title='異色寶可夢'
+                            className='shrink-0 rounded bg-amber-50/95 p-0.5 shadow-2xs ring-1 ring-amber-200/80 backdrop-blur-xs'
+                          >
+                            <Sparkles className='h-2.5 w-2.5 text-amber-500' />
+                          </span>
+                        )}
+                        {doc.editable.heldItemId > 0 && (
+                          <span
+                            title={`攜帶道具：${itemName}`}
+                            className='inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/85 shadow-2xs ring-1 ring-amber-200/70 backdrop-blur-xs'
+                          >
+                            {item ? (
+                              <img
+                                src={`${import.meta.env.BASE_URL}images/gen3Item/${doc.editable.heldItemId}.png`}
+                                alt={itemName}
+                                className='h-5 w-5 object-contain'
+                              />
+                            ) : (
+                              <PokeballBadgeIcon className='h-3.5 w-3.5' />
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Top-right overlay: Compact Floating Action Bar (icon-only) */}
+                    <div
+                      className={cn(
+                        'absolute top-1 right-1 flex h-6 items-center gap-0.5 rounded-md bg-white/90 px-0.5 shadow-2xs ring-1 ring-slate-200/80 backdrop-blur-xs transition-opacity',
+                        isSelected
+                          ? 'opacity-100'
+                          : 'pointer-events-none opacity-0 sm:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
+                      )}
+                    >
                       <button
                         type='button'
                         disabled={partyCount >= 6}
@@ -510,11 +608,10 @@ export function PartyAndBoxPanel({
                           e.stopPropagation();
                           onMoveBoxToParty(entry.id);
                         }}
-                        className='inline-flex items-center gap-0.5 rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#115e59] hover:bg-teal-100 disabled:opacity-40'
+                        className='rounded p-0.5 text-[#115e59] hover:bg-teal-50 disabled:opacity-40'
                         title='放回同行隊伍'
                       >
-                        <ArrowUpFromLine className='h-2.5 w-2.5' />
-                        進隊伍
+                        <ArrowUpFromLine className='h-3 w-3' />
                       </button>
                       <button
                         type='button'
@@ -522,7 +619,7 @@ export function PartyAndBoxPanel({
                           e.stopPropagation();
                           handleDownloadDoc(doc, bytesToHex(doc.raw80));
                         }}
-                        className='rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                        className='rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-[#0d9488]'
                         title='下載 .pk3'
                       >
                         <Download className='h-3 w-3' />
@@ -533,12 +630,17 @@ export function PartyAndBoxPanel({
                           e.stopPropagation();
                           onRemoveBoxEntry(entry.id);
                         }}
-                        className='rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600'
+                        className='rounded p-0.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600'
                         title='刪除'
                       >
                         <Trash2 className='h-3 w-3' />
                       </button>
                     </div>
+
+                    {/* Bottom-center overlay: Pure typographic Level */}
+                    <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[10px] font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_2px_rgba(255,255,255,1),0_0_4px_rgba(255,255,255,0.95)]'>
+                      Lv.{doc.readOnly.level}
+                    </span>
                   </div>
                 );
               })}
