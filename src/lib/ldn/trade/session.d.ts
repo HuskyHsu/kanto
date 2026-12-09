@@ -9,7 +9,7 @@ export type TradeEvent =
   | { event: 'offer'; slot: number; taken: boolean }
   | { event: 'trading' }
   | { event: 'declining'; value: boolean }
-  | { event: 'opponent_party'; name: string; party: (Uint8Array | null)[] }
+  | { event: 'opponent_party'; name: string; game?: number; party: (Uint8Array | null)[] }
   | { event: 'received'; slot: number; pk3: Uint8Array };
 
 export declare class CancelledError extends Error {}

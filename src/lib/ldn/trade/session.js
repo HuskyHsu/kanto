@@ -64,7 +64,7 @@ export class TradeSession {
         engine.onDecliningChanged = (value) => this.emit({ event: 'declining', value });
         engine.onMenuOpen = () => this.emit({ event: 'menu' });
         engine.onTradeStart = () => this.emit({ event: 'trading' });
-        engine.onOpponentParty = (party, name) => this.emit({ event: 'opponent_party', name, party });
+        engine.onOpponentParty = (party, name, game) => this.emit({ event: 'opponent_party', name, game, party });
         engine.onRoom = () => {
             this.emit({ event: 'room', traded: engine.commits });
             if (this.pool) this.replaceFromPool(signal, true);

@@ -16,6 +16,7 @@ import {
 import { fetchPokemonDetail } from '@/services/pokemonService';
 import type { Pk3Document, Pk3EditableData } from '@/types/pk3';
 import type { DetailedPokemon } from '@/types/pokemon';
+import { ArrowUpDown } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PartyAndBoxPanel } from './components/PartyAndBoxPanel';
 import { Pk3EditorModal } from './components/Pk3EditorModal';
@@ -162,6 +163,7 @@ export default function Pk3EditorPage() {
   };
 
   const handleAddPk3Bytes = (bytes: Uint8Array, source: 'preset' | 'upload') => {
+    if (tradeControls?.inSession) return;
     const parsed = parsePk3(bytes);
     const hex = bytesToHex(parsed.raw80);
     const emptyIdx = workspace.party.findIndex((s) => s === null);
@@ -181,6 +183,7 @@ export default function Pk3EditorPage() {
   };
 
   const handleMovePartyToBox = (index: number) => {
+    if (tradeControls?.inSession) return;
     const hex = workspace.party[index];
     if (!hex) return;
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -203,6 +206,7 @@ export default function Pk3EditorPage() {
   };
 
   const handleMoveBoxToParty = (id: string) => {
+    if (tradeControls?.inSession) return;
     const entry = workspace.box.find((b) => b.id === id);
     const emptyIdx = workspace.party.findIndex((s) => s === null);
     if (!entry || emptyIdx < 0) return;
@@ -221,6 +225,7 @@ export default function Pk3EditorPage() {
   };
 
   const handleRemovePartySlot = (index: number) => {
+    if (tradeControls?.inSession) return;
     const nextRaw = [...workspace.party];
     nextRaw[index] = null;
     const compacted = compactPartySlots(nextRaw);
@@ -272,6 +277,20 @@ export default function Pk3EditorPage() {
     }
   };
 
+  const handleBackupOpponentParty = (pk3List: Uint8Array[]) => {
+    const now = Date.now();
+    const newEntries = pk3List.map((bytes, i) => ({
+      id: `${now}_${i}_${Math.random().toString(36).slice(2, 7)}`,
+      hex: bytesToHex(parsePk3(bytes).raw80),
+      addedAt: now,
+      source: 'switch' as const,
+    }));
+    setWorkspace((prev) => ({
+      ...prev,
+      box: [...newEntries, ...prev.box],
+    }));
+  };
+
   const handleResetEdits = () => {
     if (!doc) return;
     updateEditedAndSync(structuredClone(doc.editable));
@@ -308,25 +327,26 @@ export default function Pk3EditorPage() {
     <div className='mx-auto max-w-4xl space-y-4 pt-12 pb-8 sm:space-y-5 sm:py-4'>
       <PageViewToggle />
 
-      {/* Top: ESP32 Wireless Adapter & 2F Switch Trade Center */}
-      <div className='space-y-3'>
-        <WirelessAdapterPanel
-          device={espDevice}
-          deviceInfo={espInfo}
-          keyStatus={keyStatus}
-          onConnected={(dev, info, keys) => {
-            setEspDevice(dev);
-            setEspInfo(info);
-            setKeyStatus(keys);
-          }}
-          onDisconnected={() => {
-            setEspDevice(null);
-            setEspInfo(null);
-            setKeyStatus(null);
-          }}
-          onKeyStatusUpdated={(keys) => setKeyStatus(keys)}
-        />
+      {/* Top: ESP32 Wireless Adapter */}
+      <WirelessAdapterPanel
+        device={espDevice}
+        deviceInfo={espInfo}
+        keyStatus={keyStatus}
+        onConnected={(dev, info, keys) => {
+          setEspDevice(dev);
+          setEspInfo(info);
+          setKeyStatus(keys);
+        }}
+        onDisconnected={() => {
+          setEspDevice(null);
+          setEspInfo(null);
+          setKeyStatus(null);
+        }}
+        onKeyStatusUpdated={(keys) => setKeyStatus(keys)}
+      />
 
+      {/* 2F Switch Trade Center + Linked Party & Box */}
+      <div className={tradeControls?.inSession ? 'space-y-0' : 'space-y-4 sm:space-y-5'}>
         <TradeCenterView
           device={espDevice}
           isAdapterReady={isAdapterReady}
@@ -341,31 +361,63 @@ export default function Pk3EditorPage() {
             setSelectedLocation({ area: 'party', index: slot });
           }}
           onTradeControlsChange={setTradeControls}
+          onBackupOpponentParty={handleBackupOpponentParty}
+        />
+
+        {/* Visual Link Cable Connector when in trade session */}
+        {tradeControls?.inSession && (
+          <div className='flex flex-col items-center'>
+            <div className='h-3 w-0.5 bg-[#34925e]/60' />
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-[11px] font-bold shadow-xs ${
+                tradeControls.isTradingAnim
+                  ? 'border-amber-400 bg-amber-50 text-amber-800'
+                  : tradeControls.inTradeMenu
+                    ? 'border-[#0d9488] bg-[#dcf1f1] text-[#115e59]'
+                    : 'border-[#34925e]/50 bg-white text-slate-600'
+              }`}
+            >
+              <ArrowUpDown
+                className={`h-3.5 w-3.5 ${
+                  tradeControls.isTradingAnim || tradeControls.inTradeMenu
+                    ? 'animate-pulse text-[#0d9488]'
+                    : 'text-slate-400'
+                }`}
+              />
+              <span>
+                {tradeControls.isTradingAnim
+                  ? '通訊交換進行中...'
+                  : tradeControls.inTradeMenu
+                    ? '交換桌已連線 · 點擊下方送出'
+                    : '2F 交換室連線中'}
+              </span>
+            </div>
+            <div className='h-3 w-0.5 bg-[#34925e]/60' />
+          </div>
+        )}
+
+        <PartyAndBoxPanel
+          partyHex={workspace.party}
+          box={workspace.box}
+          selectedLocation={selectedLocation}
+          pokemonList={pokemonList}
+          tradeControls={tradeControls}
+          onSelectPartySlot={(index) => {
+            setSelectedLocation({ area: 'party', index });
+          }}
+          onSelectBoxEntry={(id) => {
+            setSelectedLocation({ area: 'box', id });
+          }}
+          onClearSelection={() => setSelectedLocation(null)}
+          onAddPk3Bytes={handleAddPk3Bytes}
+          onMovePartyToBox={handleMovePartyToBox}
+          onMoveBoxToParty={handleMoveBoxToParty}
+          onRemovePartySlot={handleRemovePartySlot}
+          onRemoveBoxEntry={handleRemoveBoxEntry}
+          onExportBackup={handleExportBackup}
+          onImportBackup={handleImportBackup}
         />
       </div>
-
-      {/* Main: Single Source of Truth Party & Box Manager */}
-      <PartyAndBoxPanel
-        partyHex={workspace.party}
-        box={workspace.box}
-        selectedLocation={selectedLocation}
-        pokemonList={pokemonList}
-        tradeControls={tradeControls}
-        onSelectPartySlot={(index) => {
-          setSelectedLocation({ area: 'party', index });
-        }}
-        onSelectBoxEntry={(id) => {
-          setSelectedLocation({ area: 'box', id });
-        }}
-        onClearSelection={() => setSelectedLocation(null)}
-        onAddPk3Bytes={handleAddPk3Bytes}
-        onMovePartyToBox={handleMovePartyToBox}
-        onMoveBoxToParty={handleMoveBoxToParty}
-        onRemovePartySlot={handleRemovePartySlot}
-        onRemoveBoxEntry={handleRemoveBoxEntry}
-        onExportBackup={handleExportBackup}
-        onImportBackup={handleImportBackup}
-      />
 
       {/* Tabbed Popup Editor */}
       {selectedLocation && doc && edited && (

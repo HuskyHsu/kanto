@@ -7,7 +7,7 @@ import { parsePk3 } from '@/lib/pk3/parser';
 import { hexToBytes } from '@/lib/storage/pk3BoxStorage';
 import { cn } from '@/lib/utils';
 import type { Pokemon } from '@/types/pokemon';
-import { ArrowLeftRight, CheckCircle2, Download, Loader2, Radio, Sparkles, XCircle } from 'lucide-react';
+import { ArrowLeftRight, Box, CheckCircle2, Download, Loader2, Radio, Sparkles, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 export interface TradeControls {
@@ -29,6 +29,7 @@ interface TradeCenterViewProps {
   onTradeReceived: (slot: number, receivedPk3Bytes: Uint8Array) => void;
   onSelectForEdit: (slot: number) => void;
   onTradeControlsChange?: (controls: TradeControls) => void;
+  onBackupOpponentParty?: (pk3List: Uint8Array[]) => void;
 }
 
 interface OpponentMonSummary {
@@ -40,6 +41,7 @@ interface OpponentMonSummary {
   isEgg: boolean;
   gender: number; // 0=male, 1=female, 2=none
   heldItem: number;
+  raw80: Uint8Array | null;
 }
 
 const PHASE_MESSAGE_ZH: Record<string, string> = {
@@ -71,6 +73,7 @@ export function TradeCenterView({
   onTradeReceived,
   onSelectForEdit,
   onTradeControlsChange,
+  onBackupOpponentParty,
 }: TradeCenterViewProps) {
   const { displayLanguage } = useLanguage();
   const abortRef = useRef<AbortController | null>(null);
@@ -81,6 +84,7 @@ export function TradeCenterView({
     '請先連接並設定好 ESP32 無線轉接器，再進入 2F 交換中心。',
   );
   const [opponentName, setOpponentName] = useState<string>('');
+  const [opponentGame, setOpponentGame] = useState<number | null>(null);
   const [opponentParty, setOpponentParty] = useState<(OpponentMonSummary | null)[]>([]);
   const [inTradeMenu, setInTradeMenu] = useState(false);
   const [offeredSlot, setOfferedSlot] = useState<number | null>(null);
@@ -92,6 +96,7 @@ export function TradeCenterView({
     level: number;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [backedUpCount, setBackedUpCount] = useState<number | null>(null);
 
   const pokemonMap = useMemo(
     () => new Map(pokemonList.map((p) => [p.pid, p])),
@@ -139,7 +144,7 @@ export function TradeCenterView({
         setInTradeMenu(true);
         setOfferedSlot(null);
         setIsTradingAnim(false);
-        setPhaseMessage('交換選單已開啟！請點選我方要送出的寶可夢。');
+        setPhaseMessage('交換選單已開啟！請點選網頁隊伍要送出的寶可夢。');
         break;
       case 'offer':
         if (ev.taken) {
@@ -159,11 +164,19 @@ export function TradeCenterView({
         break;
       case 'opponent_party': {
         setOpponentName(ev.name || 'Switch 訓練家');
+        setOpponentGame(typeof ev.game === 'number' ? ev.game : null);
+        setBackedUpCount(null);
         const mapped = ev.party.map((bytes, slot) => {
           if (!bytes) return null;
           try {
             const pk = parseLdnPk3(bytes);
             const base = pokemonMap.get(pk.species);
+            let raw80: Uint8Array | null = null;
+            try {
+              raw80 = parsePk3(bytes).raw80;
+            } catch {
+              raw80 = null;
+            }
             return {
               slot,
               species: pk.species,
@@ -173,6 +186,7 @@ export function TradeCenterView({
               isEgg: pk.isEgg,
               gender: pk.gender,
               heldItem: pk.heldItem,
+              raw80,
             };
           } catch {
             return null;
@@ -210,6 +224,8 @@ export function TradeCenterView({
     if (!device || !canEnterRoom) return;
     setError(null);
     setLastReceived(null);
+    setOpponentName('');
+    setOpponentGame(null);
     setOpponentParty([]);
     setInTradeMenu(false);
     setOfferedSlot(null);
@@ -298,10 +314,10 @@ export function TradeCenterView({
 
       <div className='space-y-4 p-4'>
         {/* GBA Dialogue Box */}
-        <div className='flex min-h-[54px] items-center rounded-xl border-2 border-slate-700 bg-slate-900 px-4 py-2.5 text-xs leading-relaxed text-emerald-100 shadow-inner'>
+        <div className='flex min-h-[54px] items-center rounded-xl border-2 border-[#34925e]/45 bg-[#f2faf8] px-4 py-2.5 text-xs leading-relaxed text-[#115e59] shadow-2xs'>
           <div className='flex items-center gap-2'>
-            {inSession && <Loader2 className='h-4 w-4 shrink-0 animate-spin text-emerald-400' />}
-            <span className='font-medium'>
+            {inSession && <Loader2 className='h-4 w-4 shrink-0 animate-spin text-[#0d9488]' />}
+            <span className='font-semibold'>
               {!inSession && !lastReceived
                 ? !isAdapterReady
                   ? '請先連接並設定好 ESP32 無線轉接器，再進入 2F 交換中心。'
@@ -444,17 +460,67 @@ export function TradeCenterView({
         {/* Opponent Switch Party when connected (our own party is directly below in PartyAndBoxPanel) */}
         {inSession && (
           <div className='rounded-xl border border-slate-200 bg-slate-50/70 p-3'>
-            <div className='mb-2 flex items-center justify-between text-xs font-bold text-slate-700'>
-              <span>對方 Switch 隊伍 {opponentName ? `(${opponentName})` : ''}</span>
-              {inTradeMenu && !isTradingAnim && (
-                <span className='text-[11px] font-medium text-[#0f766e]'>
-                  請於下方「同行隊伍」點選要送出的寶可夢
+            <div className='mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700'>
+              <span className='flex flex-wrap items-center gap-1.5'>
+                <span className='rounded-md bg-slate-600 px-1.5 py-0.5 text-[10px] font-bold text-white'>
+                  Switch
                 </span>
+                {opponentParty.length === 0 ? (
+                  <span className='text-slate-500'>等待主機連線加入...</span>
+                ) : (
+                  <>
+                    {opponentGame !== null && (
+                      <span
+                        className={cn(
+                          'rounded px-1.5 py-0.5 text-[10px] font-bold',
+                          opponentGame === 1
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-rose-100 text-rose-800',
+                        )}
+                      >
+                        {opponentGame === 1 ? '葉綠' : '火紅'}
+                      </span>
+                    )}
+                    <span>{opponentName ? `${opponentName} 的隊伍` : '主機隊伍'}</span>
+                  </>
+                )}
+              </span>
+
+              {onBackupOpponentParty && opponentParty.some((m) => Boolean(m?.raw80)) && (
+                <button
+                  type='button'
+                  onClick={() => {
+                    const list = opponentParty
+                      .map((m) => m?.raw80)
+                      .filter((b): b is Uint8Array => Boolean(b));
+                    if (list.length === 0) return;
+                    onBackupOpponentParty(list);
+                    setBackedUpCount(list.length);
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors',
+                    backedUpCount !== null
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                      : 'border-teal-300 bg-white text-[#115e59] hover:bg-teal-50',
+                  )}
+                >
+                  {backedUpCount !== null ? (
+                    <>
+                      <CheckCircle2 className='h-3.5 w-3.5 text-emerald-600' />
+                      已備份 {backedUpCount} 隻至電腦箱
+                    </>
+                  ) : (
+                    <>
+                      <Box className='h-3.5 w-3.5' />
+                      備份主機隊伍到電腦箱
+                    </>
+                  )}
+                </button>
               )}
             </div>
             {opponentParty.length === 0 ? (
               <div className='py-5 text-center text-xs text-slate-400'>
-                等待對方進入交換中心...
+                等待 Switch 進入交換中心...
               </div>
             ) : (
               <div className='grid grid-cols-3 gap-2 sm:grid-cols-6'>

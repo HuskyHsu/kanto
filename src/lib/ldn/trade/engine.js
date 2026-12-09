@@ -231,7 +231,7 @@ export class TradeEngine {
         if (this.hostBlocks === 3) {
             const parsed = [0, 1, 2, 3, 4, 5].map((i) => new Pk3(this.hostParty.subarray(i * 100, (i + 1) * 100)));
             for (const p of parsed) if (p.species !== 0 && !p.checksumValid) throw new DataError('Opponent PK3 checksum failed');
-            this.onOpponentParty?.(parsed.map((p) => (p.species === 0 ? null : p.data.slice())), this.hostName ?? 'Switch');
+            this.onOpponentParty?.(parsed.map((p) => (p.species === 0 ? null : p.data.slice())), this.hostName ?? 'Switch', this.hostGame);
             if (this.state === 0) this.state = 1;
         }
     }
