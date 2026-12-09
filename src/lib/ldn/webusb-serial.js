@@ -141,6 +141,20 @@ export class WebUsbSerialPort {
         this._dtr = false;
         this._rts = false;
         this._readAborted = false;
+        this._rxBytes = 0;
+        this._txBytes = 0;
+    }
+
+    getDebugInfo() {
+        return {
+            vid: `0x${this.usbDevice.vendorId.toString(16).padStart(4, '0')}`,
+            pid: `0x${this.usbDevice.productId.toString(16).padStart(4, '0')}`,
+            driver: this._driver,
+            inEp: this._inEp?.endpointNumber ?? null,
+            outEp: this._outEp?.endpointNumber ?? null,
+            rxBytes: this._rxBytes,
+            txBytes: this._txBytes,
+        };
     }
 
     getInfo() {
@@ -181,14 +195,18 @@ export class WebUsbSerialPort {
     async _initDriver(baudRate) {
         const dev = this.usbDevice;
         if (this._driver === 'ch340') {
-            await dev.controlTransferIn({
-                requestType: 'vendor',
-                recipient: 'device',
-                request: 0x5f,
-                value: 0,
-                index: 0,
-            }, 2);
-            await dev.controlTransferOut({
+            try {
+                await dev.controlTransferIn({
+                    requestType: 'vendor',
+                    recipient: 'device',
+                    request: 0x5f,
+                    value: 0,
+                    index: 0,
+                }, 2);
+            } catch {
+                // Some CH340 clones do not implement version query (0x5f)
+            }
+            await this._controlOut({
                 requestType: 'vendor',
                 recipient: 'device',
                 request: 0xa1,
@@ -197,12 +215,20 @@ export class WebUsbSerialPort {
             });
             await this._setBaudRate(baudRate);
             // Enable RX/TX with 8N1 framing
-            await dev.controlTransferOut({
+            await this._controlOut({
                 requestType: 'vendor',
                 recipient: 'device',
                 request: 0x9a,
                 value: 0x2518,
                 index: 0x00c3,
+            });
+            // Disable hardware flow control (RTS/CTS)
+            await this._controlOut({
+                requestType: 'vendor',
+                recipient: 'device',
+                request: 0x9a,
+                value: 0x2727,
+                index: 0x0000,
             });
             await this.setSignals({ dataTerminalReady: false, requestToSend: false });
         } else if (this._driver === 'cp210x') {
@@ -231,18 +257,26 @@ export class WebUsbSerialPort {
         }
     }
 
+    async _controlOut(setup, data) {
+        const res = await this.usbDevice.controlTransferOut(setup, data);
+        if (res.status !== 'ok') {
+            throw new Error(`USB controlTransferOut failed (${res.status}) req=0x${setup.request.toString(16)}`);
+        }
+        return res;
+    }
+
     async _setBaudRate(baudRate) {
         const dev = this.usbDevice;
         if (this._driver === 'ch340') {
             const { val1, val2 } = ch340BaudParams(baudRate);
-            await dev.controlTransferOut({
+            await this._controlOut({
                 requestType: 'vendor',
                 recipient: 'device',
                 request: 0x9a,
                 value: 0x1312,
                 index: val1,
             });
-            await dev.controlTransferOut({
+            await this._controlOut({
                 requestType: 'vendor',
                 recipient: 'device',
                 request: 0x9a,
@@ -364,6 +398,7 @@ export class WebUsbSerialPort {
                             if (bytes.length <= 2) continue;
                             bytes = bytes.subarray(2);
                         }
+                        this._rxBytes += bytes.byteLength;
                         controller.enqueue(new Uint8Array(bytes));
                         return;
                     } catch (err) {
@@ -387,6 +422,7 @@ export class WebUsbSerialPort {
                 if (!this._open) throw new Error('Port is closed');
                 const data = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
                 if (data.byteLength === 0) return;
+                this._txBytes += data.byteLength;
                 const result = await this.usbDevice.transferOut(outEndpoint, data);
                 if (result.status === 'stall') {
                     await this.usbDevice.clearHalt('out', outEndpoint);

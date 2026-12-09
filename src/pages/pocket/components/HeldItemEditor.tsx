@@ -7,6 +7,7 @@ interface HeldItemEditorProps {
   heldItemId: number;
   originalHeldItemId: number;
   onChange: (itemId: number) => void;
+  embedded?: boolean;
 }
 
 type ItemTab = 'battle_effect' | 'type_boost' | 'training' | 'stone' | 'tm';
@@ -37,6 +38,7 @@ export function HeldItemEditor({
   heldItemId,
   originalHeldItemId,
   onChange,
+  embedded = false,
 }: HeldItemEditorProps) {
   const { displayLanguage } = useLanguage();
   const currentItem = getGen3Item(heldItemId);
@@ -57,7 +59,13 @@ export function HeldItemEditor({
   }, [category]);
 
   return (
-    <div className='rounded-2xl border border-teal-200/80 bg-white/90 p-4 shadow-sm sm:p-5'>
+    <div
+      className={
+        embedded
+          ? ''
+          : 'rounded-2xl border border-teal-200/80 bg-white/90 p-4 shadow-sm sm:p-5'
+      }
+    >
       <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
         <div>
           <h3 className='text-base font-bold text-[#115e59]'>攜帶道具調整（Held Item）</h3>

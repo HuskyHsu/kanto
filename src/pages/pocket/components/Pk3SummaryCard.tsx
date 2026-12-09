@@ -13,6 +13,7 @@ interface Pk3SummaryCardProps {
   canReset?: boolean;
   onResetEdits?: () => void;
   onResetFile?: () => void;
+  embedded?: boolean;
 }
 
 const STAT_SHORT_ZH: Record<string, string> = {
@@ -39,6 +40,7 @@ export function Pk3SummaryCard({
   canReset = false,
   onResetEdits,
   onResetFile,
+  embedded = false,
 }: Pk3SummaryCardProps) {
   const { displayLanguage } = useLanguage();
   const { readOnly } = doc;
@@ -80,6 +82,168 @@ export function Pk3SummaryCard({
     nature?.up && nature?.down
       ? `+${STAT_SHORT_ZH[nature.up]} -${STAT_SHORT_ZH[nature.down]}`
       : '無補正';
+
+  const bodyContent = (
+    <div className={cn('space-y-3', embedded ? '' : 'p-3.5 sm:p-5')}>
+        <div className='flex flex-col gap-3 md:flex-row md:items-stretch md:gap-3.5'>
+          {/* Left: Sprite + Trainer Memo (stretches to match right IV box height on md+) */}
+          <div className='flex min-w-0 flex-1 items-stretch gap-3'>
+            {/* Framed Sprite Window */}
+            <div className='relative flex min-h-28 w-28 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50/80 sm:min-h-32 sm:w-34'>
+              <span className='absolute top-1.5 left-2 font-mono text-[11px] font-bold text-slate-400'>
+                #{String(readOnly.nationalId).padStart(3, '0')}
+              </span>
+              <span className='absolute top-1.5 right-2 font-mono text-xs font-extrabold text-[#0f766e]'>
+                Lv.{readOnly.level}
+              </span>
+              <div
+                className='h-24 w-24 -scale-x-100 bg-contain bg-center bg-no-repeat sm:h-28 sm:w-28'
+                style={{
+                  backgroundImage: `url(${spritePath})`,
+                  imageRendering: 'pixelated',
+                }}
+                role='img'
+                aria-label={displayName.zh}
+              />
+              <div className='absolute bottom-1.5 right-1.5 flex gap-1'>
+                {types.map((t) => (
+                  <span
+                    key={t}
+                    className={cn(
+                      'rounded px-2 py-0.5 text-[10px] font-bold uppercase text-white shadow-xs',
+                      BgClass[t as keyof typeof BgClass] || 'bg-slate-400',
+                    )}
+                  >
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Trainer Memo Info Grid */}
+            <div className='grid min-w-0 flex-1 grid-cols-2 gap-2 md:content-stretch'>
+              <div className='flex flex-col justify-center rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2'>
+                <div className='whitespace-nowrap text-[11px] font-medium text-slate-400'>初訓家</div>
+                <div className='mt-0.5 truncate text-sm font-bold text-slate-800 sm:text-base'>
+                  {readOnly.otName}
+                </div>
+              </div>
+
+              <div className='flex flex-col justify-center rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2'>
+                <div className='whitespace-nowrap text-[11px] font-medium text-slate-400'>親密度</div>
+                <div className='mt-0.5 font-mono text-sm font-bold text-slate-800 sm:text-base'>
+                  {readOnly.friendship}
+                </div>
+              </div>
+
+              <div className='col-span-2 flex flex-col justify-center rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2'>
+                <div className='whitespace-nowrap text-[11px] font-medium text-slate-400'>性格</div>
+                <div className='mt-0.5 flex flex-wrap items-baseline gap-1.5'>
+                  <span className='text-sm font-bold text-slate-800 sm:text-base'>
+                    {nature ? `${nature.zh} (${nature[displayLanguage]})` : `#${readOnly.natureIndex}`}
+                  </span>
+                  <span className='text-xs font-semibold text-[#0d9488] sm:text-sm'>
+                    {natureModifier}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Horizontal IV Bars */}
+          <div className='flex flex-col justify-center rounded-xl border border-slate-200 bg-slate-50/80 p-3 md:w-[256px] md:shrink-0'>
+            <div className='mb-2 flex items-center text-xs font-semibold text-slate-600'>
+              <span className='inline-flex items-center gap-1'>
+                <Lock className='h-3.5 w-3.5 text-slate-400' />
+                個體值（IVs）
+              </span>
+            </div>
+
+            <div className='grid grid-cols-2 gap-x-3 gap-y-2 md:grid-cols-1 md:gap-y-1.5'>
+              {ivEntries.map((iv) => (
+                <div key={iv.label} className='flex items-center gap-2'>
+                  <span className='font-press-start w-9 shrink-0 text-[9px] text-slate-500'>
+                    {iv.label}
+                  </span>
+                  <div className='h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200'>
+                    <div
+                      className={cn('h-full rounded-full transition-all', getIvBarColor(iv.value))}
+                      style={{ width: `${Math.max(4, (iv.value / 31) * 100)}%` }}
+                    />
+                  </div>
+                  <span
+                    className={cn(
+                      'w-6 shrink-0 text-right font-mono text-xs font-bold sm:text-sm',
+                      iv.value === 31 ? 'text-amber-600' : 'text-slate-700',
+                    )}
+                  >
+                    {iv.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom: Advanced read-only details (always expanded inside modal) */}
+        {embedded ? (
+          <div className='rounded-xl border border-slate-200 bg-slate-50/75 p-3'>
+            <div className='mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-600'>
+              <Lock className='h-3.5 w-3.5 text-slate-400' />
+              <span>進階唯讀參數</span>
+            </div>
+            <div className='grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-xs text-slate-600 sm:grid-cols-3'>
+              <div>
+                <span className='text-slate-400'>暱稱 </span>
+                <span className='font-semibold text-slate-700'>{readOnly.nickname}</span>
+              </div>
+              <div>
+                <span className='text-slate-400'>TID </span>
+                <span className='font-semibold text-slate-700'>
+                  {String(readOnly.tid).padStart(5, '0')}
+                </span>
+              </div>
+              <div>
+                <span className='text-slate-400'>PID </span>
+                <span className='font-semibold text-slate-700'>
+                  0x{readOnly.pid.toString(16).toUpperCase().padStart(8, '0')}
+                </span>
+              </div>
+              <div>
+                <span className='text-slate-400'>EXP </span>
+                <span className='font-semibold text-slate-700'>{readOnly.exp.toLocaleString()}</span>
+              </div>
+              <div>
+                <span className='text-slate-400'>遇見 </span>
+                <span className='font-semibold text-slate-700'>Lv.{readOnly.metLevel}</span>
+              </div>
+              <div>
+                <span className='text-slate-400'>Checksum </span>
+                <span className='font-semibold text-slate-700'>
+                  0x{readOnly.checksum.toString(16).toUpperCase().padStart(4, '0')}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <details className='rounded-lg border border-slate-200/70 bg-slate-50/60 px-3 py-2 text-[11px] text-slate-500'>
+            <summary className='cursor-pointer select-none font-medium text-slate-500 hover:text-slate-700'>
+              進階唯讀參數
+            </summary>
+            <div className='mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-slate-500'>
+              <span>暱稱: {readOnly.nickname}</span>
+              <span>TID: {String(readOnly.tid).padStart(5, '0')}</span>
+              <span>PID: 0x{readOnly.pid.toString(16).toUpperCase().padStart(8, '0')}</span>
+              <span>EXP: {readOnly.exp.toLocaleString()}</span>
+              <span>遇見: Lv.{readOnly.metLevel}</span>
+              <span>Checksum: 0x{readOnly.checksum.toString(16).toUpperCase().padStart(4, '0')}</span>
+            </div>
+          </details>
+        )}
+      </div>
+  );
+
+  if (embedded) return bodyContent;
 
   return (
     <div className='overflow-hidden rounded-2xl border-2 border-[#34925e] bg-white shadow-[3px_3px_0_0_rgba(52,146,94,0.22)]'>
@@ -139,123 +303,7 @@ export function Pk3SummaryCard({
         </div>
       </div>
 
-      {/* GBA Split Summary Body: compact side-by-side on md+, stacked on mobile */}
-      <div className='space-y-3 p-3.5 sm:p-5'>
-        <div className='flex flex-col gap-3.5 md:flex-row md:items-stretch md:gap-5'>
-          {/* Left: Sprite + Trainer Memo (stretches to match right IV box height on md+) */}
-          <div className='flex min-w-0 flex-1 items-stretch gap-3.5 sm:gap-4'>
-            {/* Framed Sprite Window */}
-            <div className='relative flex min-h-28 w-28 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50/80 sm:min-h-32 sm:w-32 md:w-40'>
-              <span className='absolute top-1.5 left-2 font-mono text-[11px] font-bold text-slate-400'>
-                #{String(readOnly.nationalId).padStart(3, '0')}
-              </span>
-              <span className='absolute top-1.5 right-2 font-mono text-xs font-extrabold text-[#0f766e]'>
-                Lv.{readOnly.level}
-              </span>
-              <div
-                className='h-24 w-24 -scale-x-100 bg-contain bg-center bg-no-repeat sm:h-28 sm:w-28 md:h-32 md:w-32'
-                style={{
-                  backgroundImage: `url(${spritePath})`,
-                  imageRendering: 'pixelated',
-                }}
-                role='img'
-                aria-label={displayName.zh}
-              />
-              <div className='absolute bottom-1.5 right-1.5 flex gap-1'>
-                {types.map((t) => (
-                  <span
-                    key={t}
-                    className={cn(
-                      'rounded px-2 py-0.5 text-[10px] font-bold uppercase text-white shadow-xs',
-                      BgClass[t as keyof typeof BgClass] || 'bg-slate-400',
-                    )}
-                  >
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Trainer Memo Info Grid */}
-            <div className='grid min-w-0 flex-1 grid-cols-2 gap-2.5 md:content-stretch'>
-              <div className='flex flex-col justify-center rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2.5'>
-                <div className='text-[11px] font-medium text-slate-400'>初訓家</div>
-                <div className='mt-0.5 truncate text-sm font-bold text-slate-800 sm:text-base'>
-                  {readOnly.otName}
-                </div>
-              </div>
-
-              <div className='flex flex-col justify-center rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2.5'>
-                <div className='text-[11px] font-medium text-slate-400'>親密度</div>
-                <div className='mt-0.5 font-mono text-sm font-bold text-slate-800 sm:text-base'>
-                  {readOnly.friendship}
-                </div>
-              </div>
-
-              <div className='col-span-2 flex flex-col justify-center rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2.5'>
-                <div className='text-[11px] font-medium text-slate-400'>性格</div>
-                <div className='mt-0.5 flex flex-wrap items-baseline gap-2'>
-                  <span className='text-sm font-bold text-slate-800 sm:text-base'>
-                    {nature ? `${nature.zh} (${nature[displayLanguage]})` : `#${readOnly.natureIndex}`}
-                  </span>
-                  <span className='text-xs font-semibold text-[#0d9488] sm:text-sm'>
-                    {natureModifier}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Horizontal IV Bars */}
-          <div className='flex flex-col justify-center rounded-xl border border-slate-200 bg-slate-50/80 p-3 md:w-[310px] md:shrink-0'>
-            <div className='mb-2 flex items-center text-xs font-semibold text-slate-600'>
-              <span className='inline-flex items-center gap-1'>
-                <Lock className='h-3.5 w-3.5 text-slate-400' />
-                個體值（IVs）
-              </span>
-            </div>
-
-            <div className='grid grid-cols-2 gap-x-3 gap-y-2 md:grid-cols-1 md:gap-y-1.5'>
-              {ivEntries.map((iv) => (
-                <div key={iv.label} className='flex items-center gap-2'>
-                  <span className='font-press-start w-9 shrink-0 text-[9px] text-slate-500'>
-                    {iv.label}
-                  </span>
-                  <div className='h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200'>
-                    <div
-                      className={cn('h-full rounded-full transition-all', getIvBarColor(iv.value))}
-                      style={{ width: `${Math.max(4, (iv.value / 31) * 100)}%` }}
-                    />
-                  </div>
-                  <span
-                    className={cn(
-                      'w-6 shrink-0 text-right font-mono text-xs font-bold sm:text-sm',
-                      iv.value === 31 ? 'text-amber-600' : 'text-slate-700',
-                    )}
-                  >
-                    {iv.value}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom: Advanced read-only details */}
-        <details className='rounded-lg border border-slate-200/70 bg-slate-50/60 px-3 py-2 text-[11px] text-slate-500'>
-          <summary className='cursor-pointer select-none font-medium text-slate-500 hover:text-slate-700'>
-            進階唯讀參數
-          </summary>
-          <div className='mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-slate-500'>
-            <span>暱稱: {readOnly.nickname}</span>
-            <span>TID: {String(readOnly.tid).padStart(5, '0')}</span>
-            <span>PID: 0x{readOnly.pid.toString(16).toUpperCase().padStart(8, '0')}</span>
-            <span>EXP: {readOnly.exp.toLocaleString()}</span>
-            <span>遇見: Lv.{readOnly.metLevel}</span>
-            <span>Checksum: 0x{readOnly.checksum.toString(16).toUpperCase().padStart(4, '0')}</span>
-          </div>
-        </details>
-      </div>
+      {bodyContent}
     </div>
   );
 }

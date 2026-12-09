@@ -10,6 +10,15 @@ import type { Pokemon } from '@/types/pokemon';
 import { ArrowLeftRight, CheckCircle2, Download, Loader2, Radio, Sparkles, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+export interface TradeControls {
+  inSession: boolean;
+  inTradeMenu: boolean;
+  offeredSlot: number | null;
+  isTradingAnim: boolean;
+  offerSlot: (slot: number) => void;
+  declineTrade: () => void;
+}
+
 interface TradeCenterViewProps {
   device: EspDevice | null;
   isAdapterReady: boolean;
@@ -19,6 +28,7 @@ interface TradeCenterViewProps {
   onToggleAutoDownload: (next: boolean) => void;
   onTradeReceived: (slot: number, receivedPk3Bytes: Uint8Array) => void;
   onSelectForEdit: (slot: number) => void;
+  onTradeControlsChange?: (controls: TradeControls) => void;
 }
 
 interface OpponentMonSummary {
@@ -60,6 +70,7 @@ export function TradeCenterView({
   onToggleAutoDownload,
   onTradeReceived,
   onSelectForEdit,
+  onTradeControlsChange,
 }: TradeCenterViewProps) {
   const { displayLanguage } = useLanguage();
   const abortRef = useRef<AbortController | null>(null);
@@ -87,21 +98,27 @@ export function TradeCenterView({
     [pokemonList],
   );
 
-  const parsedParty = useMemo(
-    () =>
-      partyHex.map((hex) => {
-        if (!hex) return null;
-        try {
-          return parsePk3(hexToBytes(hex));
-        } catch {
-          return null;
-        }
-      }),
-    [partyHex],
-  );
-
-  const partyCount = parsedParty.filter(Boolean).length;
+  const partyCount = useMemo(() => partyHex.filter(Boolean).length, [partyHex]);
   const canEnterRoom = isAdapterReady && partyCount >= 2;
+
+  const onTradeControlsChangeRef = useRef(onTradeControlsChange);
+  onTradeControlsChangeRef.current = onTradeControlsChange;
+
+  useEffect(() => {
+    onTradeControlsChangeRef.current?.({
+      inSession,
+      inTradeMenu,
+      offeredSlot,
+      isTradingAnim,
+      offerSlot: (slot: number) => {
+        setOfferedSlot(slot);
+        sessionRef.current?.offerSlot(slot);
+      },
+      declineTrade: () => {
+        sessionRef.current?.declineTrade();
+      },
+    });
+  }, [inSession, inTradeMenu, offeredSlot, isTradingAnim]);
 
   // Abort active trade session if user switches tabs or leaves /pocket
   useEffect(() => {
@@ -424,168 +441,61 @@ export function TradeCenterView({
           </div>
         )}
 
-        {/* Dual Party Trade View when connected */}
+        {/* Opponent Switch Party when connected (our own party is directly below in PartyAndBoxPanel) */}
         {inSession && (
-          <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
-            {/* Opponent Switch Party */}
-            <div className='rounded-xl border border-slate-200 bg-slate-50/70 p-3'>
-              <div className='mb-2 flex items-center justify-between text-xs font-bold text-slate-700'>
-                <span>對方 Switch 隊伍 {opponentName ? `(${opponentName})` : ''}</span>
-              </div>
-              {opponentParty.length === 0 ? (
-                <div className='py-6 text-center text-xs text-slate-400'>
-                  等待對方進入交換中心...
-                </div>
-              ) : (
-                <div className='grid grid-cols-3 gap-1.5 sm:grid-cols-6'>
-                  {opponentParty.map((mon, idx) => {
-                    if (!mon) return null;
-                    const oppItem = mon.heldItem > 0 ? getGen3Item(mon.heldItem) : undefined;
-                    const genderSymbol = mon.gender === 0 ? '♂' : mon.gender === 1 ? '♀' : '';
-                    return (
-                      <div
-                        key={idx}
-                        title={`${mon.name}${genderSymbol} · Lv.${mon.level}${
-                          mon.heldItem > 0 ? ` · 攜帶：${oppItem?.name.zh ?? `#${mon.heldItem}`}` : ''
-                        }`}
-                        className='group relative aspect-square overflow-hidden rounded-xl border-2 border-slate-200 bg-gradient-to-b from-slate-50/70 to-white'
-                      >
-                        <div className='flex h-full w-full items-center justify-center'>
-                          <img
-                            src={`${import.meta.env.BASE_URL}images/pmIcon/${mon.species}.png`}
-                            alt={mon.name}
-                            className='h-[72%] w-[72%] object-contain drop-shadow-[0_2px_3px_rgba(15,23,42,0.12)]'
-                            style={{ imageRendering: 'pixelated' }}
-                          />
-                        </div>
-                        {(mon.isShiny || oppItem) && (
-                          <div className='absolute top-1 left-1 flex items-center gap-0.5'>
-                            {mon.isShiny && (
-                              <span
-                                title='異色寶可夢'
-                                className='inline-flex shrink-0 rounded-md bg-amber-50/95 p-0.5 shadow-2xs ring-1 ring-amber-200/80 backdrop-blur-xs'
-                              >
-                                <Sparkles className='h-2.5 w-2.5 text-amber-500' />
-                              </span>
-                            )}
-                            {oppItem && (
-                              <span
-                                title={`攜帶道具：${oppItem.name.zh}`}
-                                className='inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/85 shadow-2xs ring-1 ring-amber-200/70 backdrop-blur-xs'
-                              >
-                                <img
-                                  src={`${import.meta.env.BASE_URL}images/gen3Item/${mon.heldItem}.png`}
-                                  alt={oppItem.name.zh}
-                                  className='h-4 w-4 object-contain'
-                                  style={{ imageRendering: 'pixelated' }}
-                                />
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {genderSymbol && (
-                          <span
-                            className={cn(
-                              'pointer-events-none absolute top-1 right-1.5 text-[11px] font-extrabold',
-                              mon.gender === 0 ? 'text-sky-600' : 'text-rose-500',
-                            )}
-                          >
-                            {genderSymbol}
-                          </span>
-                        )}
-                        <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[11px] font-extrabold tracking-tight text-slate-700 [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]'>
-                          Lv.{mon.level}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+          <div className='rounded-xl border border-slate-200 bg-slate-50/70 p-3'>
+            <div className='mb-2 flex items-center justify-between text-xs font-bold text-slate-700'>
+              <span>對方 Switch 隊伍 {opponentName ? `(${opponentName})` : ''}</span>
+              {inTradeMenu && !isTradingAnim && (
+                <span className='text-[11px] font-medium text-[#0f766e]'>
+                  請於下方「同行隊伍」點選要送出的寶可夢
+                </span>
               )}
             </div>
-
-            {/* Our Party (Click to offer) */}
-            <div className='rounded-xl border border-teal-200 bg-teal-50/40 p-3'>
-              <div className='mb-2 flex items-center justify-between text-xs font-bold text-[#115e59]'>
-                <span>我方送出選擇（點擊送出交換）</span>
-                {inTradeMenu && (
-                  <button
-                    type='button'
-                    onClick={() => sessionRef.current?.declineTrade()}
-                    className='rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100'
-                  >
-                    取消 / 離開選單
-                  </button>
-                )}
+            {opponentParty.length === 0 ? (
+              <div className='py-5 text-center text-xs text-slate-400'>
+                等待對方進入交換中心...
               </div>
-
-              <div className='grid grid-cols-3 gap-1.5 sm:grid-cols-6'>
-                {parsedParty.map((doc, idx) => {
-                  if (!doc) return null;
-                  const base = pokemonMap.get(doc.readOnly.nationalId);
-                  const pokemonName = base?.name.zh ?? `#${doc.readOnly.nationalId}`;
-                  const item = getGen3Item(doc.editable.heldItemId);
-                  const itemName = item ? item.name.zh : `#${doc.editable.heldItemId}`;
-                  const clickable = inTradeMenu && !isTradingAnim;
-                  const isOffered = offeredSlot === idx;
-
+            ) : (
+              <div className='grid grid-cols-3 gap-2 sm:grid-cols-6'>
+                {opponentParty.map((mon, idx) => {
+                  if (!mon) return null;
+                  const oppItem = mon.heldItem > 0 ? getGen3Item(mon.heldItem) : undefined;
+                  const genderSymbol = mon.gender === 0 ? '♂' : mon.gender === 1 ? '♀' : '';
                   return (
-                    <button
+                    <div
                       key={idx}
-                      type='button'
-                      disabled={!clickable}
-                      onClick={() => {
-                        setOfferedSlot(idx);
-                        sessionRef.current?.offerSlot(idx);
-                      }}
-                      title={`${pokemonName} · Lv.${doc.readOnly.level}${
-                        doc.editable.heldItemId > 0 ? ` · 攜帶：${itemName}` : ''
+                      title={`${mon.name}${genderSymbol} · Lv.${mon.level}${
+                        mon.heldItem > 0 ? ` · 攜帶：${oppItem?.name.zh ?? `#${mon.heldItem}`}` : ''
                       }`}
-                      className={cn(
-                        'group relative aspect-square overflow-hidden rounded-xl border-2 text-left transition-all',
-                        isOffered
-                          ? 'border-[#0d9488] bg-teal-50 ring-2 ring-[#0d9488]/40 shadow-sm'
-                          : clickable
-                            ? 'cursor-pointer border-slate-200 bg-gradient-to-b from-slate-50/70 to-white hover:border-[#0d9488] hover:from-teal-50/80 hover:to-emerald-50/60 hover:shadow-sm'
-                            : 'cursor-not-allowed border-slate-200 bg-gradient-to-b from-slate-50/70 to-white opacity-60',
-                      )}
+                      className='group relative aspect-square overflow-hidden rounded-xl border-2 border-slate-200 bg-gradient-to-b from-slate-50/70 to-white'
                     >
-                      {isOffered && (
-                        <span className='absolute top-1 right-1 z-10 rounded bg-[#0d9488] px-1 py-0.2 text-[9px] font-bold text-white'>
-                          已選
-                        </span>
-                      )}
-                      {/* Main Subject: Large Centered Pixel Sprite */}
                       <div className='flex h-full w-full items-center justify-center'>
                         <img
-                          src={`${import.meta.env.BASE_URL}images/pmIcon/${doc.readOnly.nationalId}.png`}
-                          alt={pokemonName}
-                          className={cn(
-                            'h-[72%] w-[72%] object-contain drop-shadow-[0_2px_3px_rgba(15,23,42,0.12)] transition-transform duration-150',
-                            clickable && 'group-hover:scale-110',
-                          )}
+                          src={`${import.meta.env.BASE_URL}images/pmIcon/${mon.species}.png`}
+                          alt={mon.name}
+                          className='h-[72%] w-[72%] object-contain drop-shadow-[0_2px_3px_rgba(15,23,42,0.12)]'
                           style={{ imageRendering: 'pixelated' }}
                         />
                       </div>
-
-                      {/* Top-left overlay: Shiny + Held Item Icon */}
-                      {(doc.readOnly.isShiny || doc.editable.heldItemId > 0) && (
+                      {(mon.isShiny || oppItem) && (
                         <div className='absolute top-1 left-1 flex items-center gap-0.5'>
-                          {doc.readOnly.isShiny && (
+                          {mon.isShiny && (
                             <span
                               title='異色寶可夢'
-                              className='shrink-0 rounded-md bg-amber-50/95 p-0.5 shadow-2xs ring-1 ring-amber-200/80 backdrop-blur-xs'
+                              className='inline-flex shrink-0 rounded-md bg-amber-50/95 p-0.5 shadow-2xs ring-1 ring-amber-200/80 backdrop-blur-xs'
                             >
                               <Sparkles className='h-2.5 w-2.5 text-amber-500' />
                             </span>
                           )}
-                          {doc.editable.heldItemId > 0 && item && (
+                          {oppItem && (
                             <span
-                              title={`攜帶道具：${itemName}`}
+                              title={`攜帶道具：${oppItem.name.zh}`}
                               className='inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/85 shadow-2xs ring-1 ring-amber-200/70 backdrop-blur-xs'
                             >
                               <img
-                                src={`${import.meta.env.BASE_URL}images/gen3Item/${doc.editable.heldItemId}.png`}
-                                alt={itemName}
+                                src={`${import.meta.env.BASE_URL}images/gen3Item/${mon.heldItem}.png`}
+                                alt={oppItem.name.zh}
                                 className='h-4 w-4 object-contain'
                                 style={{ imageRendering: 'pixelated' }}
                               />
@@ -593,16 +503,24 @@ export function TradeCenterView({
                           )}
                         </div>
                       )}
-
-                      {/* Bottom-center overlay: Level */}
-                      <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[11px] font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]'>
-                        Lv.{doc.readOnly.level}
+                      {genderSymbol && (
+                        <span
+                          className={cn(
+                            'pointer-events-none absolute top-1 right-1.5 text-[11px] font-extrabold',
+                            mon.gender === 0 ? 'text-sky-600' : 'text-rose-500',
+                          )}
+                        >
+                          {genderSymbol}
+                        </span>
+                      )}
+                      <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[11px] font-extrabold tracking-tight text-slate-700 [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]'>
+                        Lv.{mon.level}
                       </span>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>

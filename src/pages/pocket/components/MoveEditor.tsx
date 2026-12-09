@@ -14,6 +14,7 @@ interface MoveEditorProps {
   pokemonDetail: DetailedPokemon | null;
   moveList: Move[];
   onChange: (next: [Pk3MoveSlot, Pk3MoveSlot, Pk3MoveSlot, Pk3MoveSlot]) => void;
+  embedded?: boolean;
 }
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -29,6 +30,7 @@ export function MoveEditor({
   pokemonDetail,
   moveList,
   onChange,
+  embedded = false,
 }: MoveEditorProps) {
   const { displayLanguage } = useLanguage();
   const moveMap = useMemo(() => new Map(moveList.map((m) => [m.id, m])), [moveList]);
@@ -85,15 +87,21 @@ export function MoveEditor({
   };
 
   return (
-    <div className='rounded-2xl border border-teal-200/80 bg-white/90 p-4 shadow-sm sm:p-5'>
-      <div>
-        <h3 className='text-base font-bold text-[#115e59]'>招式調整（等級與回憶招式）</h3>
-        <p className='text-xs text-slate-500'>
-          僅開放 Lv.{currentLevel} 以下升級／回憶招式（共 {allowedLevelMoves.length} 招）
+    <div
+      className={
+        embedded
+          ? ''
+          : 'rounded-2xl border border-teal-200/80 bg-white/90 p-3.5 shadow-sm sm:p-4'
+      }
+    >
+      <div className='flex flex-wrap items-baseline justify-between gap-1'>
+        <h3 className='text-sm font-bold text-[#115e59] sm:text-base'>招式調整（等級與回憶招式）</h3>
+        <p className='text-[11px] text-slate-500'>
+          Lv.{currentLevel} 以下共 {allowedLevelMoves.length} 招可選
         </p>
       </div>
 
-      <div className='mt-3 space-y-2.5 sm:mt-4 sm:space-y-3'>
+      <div className='mt-2.5 space-y-2'>
         {moves.map((slot, idx) => {
           const moveInfo = slot.moveId > 0 ? moveMap.get(slot.moveId) : undefined;
           const isLegacyOriginal =
@@ -106,96 +114,89 @@ export function MoveEditor({
           return (
             <div
               key={idx}
-              className='rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 sm:p-3'
+              className='rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2'
             >
-              {/* Top row: Slot number + Type/Category pills on left, reorder/clear buttons on right */}
-              <div className='mb-2 flex items-center justify-between gap-2'>
-                <div className='flex items-center gap-2'>
-                  <span className='inline-flex h-5 w-5 items-center justify-center rounded-full bg-teal-100 text-xs font-bold text-[#115e59] sm:h-6 sm:w-6'>
-                    {idx + 1}
-                  </span>
-                  {moveInfo ? (
-                    <>
-                      <span
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-bold text-white shadow-xs ${typeBg}`}
-                      >
-                        {moveInfo.type}
-                      </span>
-                      <span className='rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700'>
-                        {CATEGORY_LABEL[moveInfo.category] ?? moveInfo.category}
-                      </span>
-                    </>
-                  ) : (
-                    <span className='text-xs font-medium text-slate-400'>空招式槽</span>
-                  )}
-                </div>
+              {/* Single-row: Slot # + Move Selector + Reorder/Clear buttons */}
+              <div className='flex items-center gap-1.5'>
+                <span className='inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-100 text-[11px] font-bold text-[#115e59]'>
+                  {idx + 1}
+                </span>
 
-                <div className='flex items-center gap-1'>
+                <select
+                  value={slot.moveId}
+                  onChange={(e) => handleSelectMove(idx, Number(e.target.value))}
+                  className='min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-800 focus:border-[#0d9488] focus:outline-none sm:text-sm'
+                >
+                  <option value={0} disabled={activeCount <= 1 && slot.moveId > 0}>
+                    — 無（空招式槽）—
+                  </option>
+
+                  {isLegacyOriginal && (
+                    <option value={slot.moveId}>
+                      [原持有]{' '}
+                      {moveInfo
+                        ? `${moveInfo.name.zh} (${moveInfo.name[displayLanguage]})`
+                        : `Move #${slot.moveId}`}
+                    </option>
+                  )}
+
+                  {allowedLevelMoves.map((m) => {
+                    const disabled = otherSelectedIds.has(m.id);
+                    return (
+                      <option key={m.id} value={m.id} disabled={disabled}>
+                        [Lv.{m.level}] {m.name.zh} ({m.name[displayLanguage]})
+                        {disabled ? ' [已裝備]' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+
+                <div className='flex shrink-0 items-center gap-1'>
                   <button
                     type='button'
                     disabled={idx === 0}
                     onClick={() => handleSwap(idx, idx - 1)}
-                    className='rounded-lg border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30 sm:p-1.5'
+                    className='rounded-lg border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30'
                     title='上移'
                   >
-                    <ArrowUp className='h-3.5 w-3.5 sm:h-4 sm:w-4' />
+                    <ArrowUp className='h-3.5 w-3.5' />
                   </button>
                   <button
                     type='button'
                     disabled={idx === 3}
                     onClick={() => handleSwap(idx, idx + 1)}
-                    className='rounded-lg border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30 sm:p-1.5'
+                    className='rounded-lg border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30'
                     title='下移'
                   >
-                    <ArrowDown className='h-3.5 w-3.5 sm:h-4 sm:w-4' />
+                    <ArrowDown className='h-3.5 w-3.5' />
                   </button>
                   <button
                     type='button'
                     disabled={slot.moveId === 0 || activeCount <= 1}
                     onClick={() => handleSelectMove(idx, 0)}
-                    className='rounded-lg border border-rose-200 bg-white p-1 text-rose-600 hover:bg-rose-50 disabled:opacity-30 sm:p-1.5'
+                    className='rounded-lg border border-rose-200 bg-white p-1 text-rose-600 hover:bg-rose-50 disabled:opacity-30'
                     title='清除此招式'
                   >
-                    <Trash2 className='h-3.5 w-3.5 sm:h-4 sm:w-4' />
+                    <Trash2 className='h-3.5 w-3.5' />
                   </button>
                 </div>
               </div>
 
-              <select
-                value={slot.moveId}
-                onChange={(e) => handleSelectMove(idx, Number(e.target.value))}
-                className='w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-800 focus:border-[#0d9488] focus:outline-none sm:px-3 sm:text-sm'
-              >
-                <option value={0} disabled={activeCount <= 1 && slot.moveId > 0}>
-                  — 無（空招式槽）—
-                </option>
-
-                {isLegacyOriginal && (
-                  <option value={slot.moveId}>
-                    [原持有]{' '}
-                    {moveInfo
-                      ? `${moveInfo.name.zh} (${moveInfo.name[displayLanguage]})`
-                      : `Move #${slot.moveId}`}
-                  </option>
-                )}
-
-                {allowedLevelMoves.map((m) => {
-                  const disabled = otherSelectedIds.has(m.id);
-                  return (
-                    <option key={m.id} value={m.id} disabled={disabled}>
-                      [Lv.{m.level}] {m.name.zh} ({m.name[displayLanguage]})
-                      {disabled ? ' [已裝備]' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-
+              {/* Compact single metadata strip when a move is selected */}
               {moveInfo && (
-                <div className='mt-2 flex items-center gap-4 px-0.5 text-[11px] text-slate-600'>
+                <div className='mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-6.5 text-[11px] text-slate-600'>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold leading-none text-white ${typeBg}`}
+                  >
+                    {moveInfo.type}
+                  </span>
+                  <span className='rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-700'>
+                    {CATEGORY_LABEL[moveInfo.category] ?? moveInfo.category}
+                  </span>
                   <span>
                     PP <strong className='font-mono text-slate-800'>{slot.pp}</strong>
                     {slot.ppUps > 0 && (
-                      <span className='ml-1 text-[#0d9488]'>(+{slot.ppUps})</span>
+                      <span className='ml-0.5 text-[#0d9488]'>(+{slot.ppUps})</span>
                     )}
                   </span>
                   <span>

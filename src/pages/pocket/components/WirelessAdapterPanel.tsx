@@ -126,9 +126,14 @@ export function WirelessAdapterPanel({
             `序列埠目前仍被佔用（${msg}）。若剛才曾熱重載或未正常斷開，請重新整理頁面（F5）後再按「連接 ESP32」（韌體已存在，無須重燒）。`,
           );
         } else {
+          const debugPort = (port as { getDebugInfo?: () => Record<string, unknown> })?.getDebugInfo?.();
+          const debugParts = [
+            debugPort ? `USB=${JSON.stringify(debugPort)}` : null,
+            bootLog ? `boot="${bootLog.slice(-120).replace(/\s+/g, ' ')}"` : null,
+          ].filter(Boolean);
           // Keep port reference by prompting flash directly when firmware is missing/unresponsive
           setError(
-            `偵測不到橋接韌體或無法握手（${msg}${detail ? `：${detail}` : ''}）。若這是全新開發板，請直接點擊「燒錄橋接韌體」。`,
+            `偵測不到橋接韌體或無法握手（${msg}${detail ? `：${detail}` : ''}）。${debugParts.length ? ` [${debugParts.join(' | ')}]` : ''} 若這是全新開發板，請直接點擊「燒錄橋接韌體」。`,
           );
           onConnected(Object.assign(dev, { port }), null, null);
         }

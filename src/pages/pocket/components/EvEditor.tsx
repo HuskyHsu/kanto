@@ -5,6 +5,7 @@ import { RotateCcw } from 'lucide-react';
 interface EvEditorProps {
   evs: Pk3Evs;
   onChange: (next: Pk3Evs) => void;
+  embedded?: boolean;
 }
 
 const EV_FIELDS: { key: keyof Pk3Evs; label: string; short: string; color: string }[] = [
@@ -16,7 +17,7 @@ const EV_FIELDS: { key: keyof Pk3Evs; label: string; short: string; color: strin
   { key: 'spe', label: '速度', short: 'SPE', color: 'accent-teal-600' },
 ];
 
-export function EvEditor({ evs, onChange }: EvEditorProps) {
+export function EvEditor({ evs, onChange, embedded = false }: EvEditorProps) {
   const total = getEvTotal(evs);
   const remaining = MAX_EV_TOTAL - total;
   const isOverLimit = total > MAX_EV_TOTAL;
@@ -37,7 +38,13 @@ export function EvEditor({ evs, onChange }: EvEditorProps) {
   };
 
   return (
-    <div className='rounded-2xl border border-teal-200/80 bg-white/90 p-4 shadow-sm sm:p-5'>
+    <div
+      className={
+        embedded
+          ? ''
+          : 'rounded-2xl border border-teal-200/80 bg-white/90 p-4 shadow-sm sm:p-5'
+      }
+    >
       <div className='flex items-start justify-between gap-3'>
         <div>
           <h3 className='text-base font-bold text-[#115e59]'>努力值調整（EVs）</h3>
@@ -74,62 +81,36 @@ export function EvEditor({ evs, onChange }: EvEditorProps) {
         </div>
       </div>
 
-      {/* 6 Stat rows: 2-row compact on mobile, 1-row on sm+ */}
-      <div className='mt-4 space-y-3.5 sm:space-y-3'>
+      {/* 6 Stat rows: unified compact 1-row layout on mobile & desktop */}
+      <div className='mt-3.5 space-y-2.5'>
         {EV_FIELDS.map(({ key, label, color }) => (
-          <div key={key} className='flex flex-col gap-1.5 sm:grid sm:grid-cols-12 sm:items-center sm:gap-2'>
-            <div className='flex items-center justify-between sm:col-span-3'>
-              <label className='text-xs font-bold text-slate-700'>{label}</label>
-              <div className='flex items-center gap-1.5 sm:hidden'>
-                <input
-                  type='number'
-                  min={0}
-                  max={MAX_EV_PER_STAT}
-                  value={evs[key]}
-                  onChange={(e) => updateStat(key, Number(e.target.value))}
-                  className='w-14 rounded-lg border border-slate-300 px-2 py-1 text-right font-mono text-xs font-bold text-slate-800 focus:border-[#0d9488] focus:outline-none'
-                />
-                <button
-                  type='button'
-                  onClick={() => updateStat(key, 0)}
-                  className='rounded-md border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-100'
-                >
-                  0
-                </button>
-                <button
-                  type='button'
-                  onClick={() => fillMax(key)}
-                  className='rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-medium text-[#115e59] hover:bg-teal-100'
-                >
-                  Max
-                </button>
-              </div>
-            </div>
+          <div key={key} className='flex items-center gap-2 sm:gap-3'>
+            <label className='w-8 shrink-0 text-xs font-bold text-slate-700 sm:w-10'>
+              {label}
+            </label>
 
-            <div className='flex items-center sm:col-span-6'>
-              <input
-                type='range'
-                min={0}
-                max={MAX_EV_PER_STAT}
-                value={evs[key]}
-                onChange={(e) => updateStat(key, Number(e.target.value))}
-                className={`h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 ${color}`}
-              />
-            </div>
+            <input
+              type='range'
+              min={0}
+              max={MAX_EV_PER_STAT}
+              value={evs[key]}
+              onChange={(e) => updateStat(key, Number(e.target.value))}
+              className={`h-2 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-slate-200 ${color}`}
+            />
 
-            <div className='hidden items-center justify-end gap-1.5 sm:col-span-3 sm:flex'>
+            <div className='flex shrink-0 items-center gap-1'>
               <input
                 type='number'
                 min={0}
                 max={MAX_EV_PER_STAT}
                 value={evs[key]}
                 onChange={(e) => updateStat(key, Number(e.target.value))}
-                className='w-16 rounded-lg border border-slate-300 px-2 py-1 text-right font-mono text-xs font-bold text-slate-800 focus:border-[#0d9488] focus:outline-none'
+                className='w-12 rounded-lg border border-slate-300 px-1.5 py-1 text-right font-mono text-xs font-bold text-slate-800 focus:border-[#0d9488] focus:outline-none sm:w-14 sm:px-2'
               />
               <button
                 type='button'
                 onClick={() => updateStat(key, 0)}
-                className='rounded-md border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-100'
+                className='rounded-md border border-slate-200 px-1.5 py-1 text-[11px] text-slate-600 hover:bg-slate-100 sm:px-2'
                 title='歸零'
               >
                 0
@@ -137,7 +118,7 @@ export function EvEditor({ evs, onChange }: EvEditorProps) {
               <button
                 type='button'
                 onClick={() => fillMax(key)}
-                className='rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-medium text-[#115e59] hover:bg-teal-100'
+                className='rounded-md border border-teal-200 bg-teal-50 px-1.5 py-1 text-[11px] font-medium text-[#115e59] hover:bg-teal-100 sm:px-2'
                 title='補滿可用最大值'
               >
                 Max

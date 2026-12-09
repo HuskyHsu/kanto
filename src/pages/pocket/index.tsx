@@ -16,14 +16,10 @@ import {
 import { fetchPokemonDetail } from '@/services/pokemonService';
 import type { Pk3Document, Pk3EditableData } from '@/types/pk3';
 import type { DetailedPokemon } from '@/types/pokemon';
-import { AlertTriangle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { EvEditor } from './components/EvEditor';
-import { HeldItemEditor } from './components/HeldItemEditor';
-import { MoveEditor } from './components/MoveEditor';
 import { PartyAndBoxPanel } from './components/PartyAndBoxPanel';
-import { Pk3SummaryCard } from './components/Pk3SummaryCard';
-import { TradeCenterView } from './components/TradeCenterView';
+import { Pk3EditorModal } from './components/Pk3EditorModal';
+import { TradeCenterView, type TradeControls } from './components/TradeCenterView';
 import { WirelessAdapterPanel } from './components/WirelessAdapterPanel';
 
 function compactPartySlots(party: (string | null)[]): (string | null)[] {
@@ -42,11 +38,8 @@ export default function Pk3EditorPage() {
   const { moveList } = useMoveContext();
 
   const [workspace, setWorkspace] = useState<Pk3WorkspaceStorage>(() => loadWorkspaceStorage());
-  const [selectedLocation, setSelectedLocation] = useState<SelectedLocation>(() => {
-    const initial = loadWorkspaceStorage();
-    const firstIdx = initial.party.findIndex(Boolean);
-    return firstIdx >= 0 ? { area: 'party', index: firstIdx } : null;
-  });
+  const [selectedLocation, setSelectedLocation] = useState<SelectedLocation>(null);
+  const [tradeControls, setTradeControls] = useState<TradeControls | null>(null);
 
   // ESP32 / Switch LDN state
   const [espDevice, setEspDevice] = useState<EspDevice | null>(null);
@@ -178,14 +171,12 @@ export default function Pk3EditorPage() {
         nextParty[emptyIdx] = hex;
         return { ...prev, party: nextParty };
       });
-      setSelectedLocation({ area: 'party', index: emptyIdx });
     } else {
       const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       setWorkspace((prev) => ({
         ...prev,
         box: [{ id, hex, addedAt: Date.now(), source }, ...prev.box],
       }));
-      setSelectedLocation({ area: 'box', id });
     }
   };
 
@@ -317,30 +308,8 @@ export default function Pk3EditorPage() {
     <div className='mx-auto max-w-4xl space-y-4 pt-12 pb-8 sm:space-y-5 sm:py-4'>
       <PageViewToggle />
 
-      {/* Always-visible Party & Box Manager */}
-      <PartyAndBoxPanel
-        partyHex={workspace.party}
-        box={workspace.box}
-        selectedLocation={selectedLocation}
-        pokemonList={pokemonList}
-        onSelectPartySlot={(index) => {
-          setSelectedLocation({ area: 'party', index });
-        }}
-        onSelectBoxEntry={(id) => {
-          setSelectedLocation({ area: 'box', id });
-        }}
-        onClearSelection={() => setSelectedLocation(null)}
-        onAddPk3Bytes={handleAddPk3Bytes}
-        onMovePartyToBox={handleMovePartyToBox}
-        onMoveBoxToParty={handleMoveBoxToParty}
-        onRemovePartySlot={handleRemovePartySlot}
-        onRemoveBoxEntry={handleRemoveBoxEntry}
-        onExportBackup={handleExportBackup}
-        onImportBackup={handleImportBackup}
-      />
-
-      {/* 2F Switch Trade Center */}
-      <div className='space-y-4'>
+      {/* Top: ESP32 Wireless Adapter & 2F Switch Trade Center */}
+      <div className='space-y-3'>
         <WirelessAdapterPanel
           device={espDevice}
           deviceInfo={espInfo}
@@ -370,81 +339,49 @@ export default function Pk3EditorPage() {
           onTradeReceived={handleTradeReceived}
           onSelectForEdit={(slot) => {
             setSelectedLocation({ area: 'party', index: slot });
-            document.getElementById('pk3-editor-section')?.scrollIntoView({ behavior: 'smooth' });
           }}
+          onTradeControlsChange={setTradeControls}
         />
       </div>
 
-      {/* Selected Pokémon Editor */}
-      {!doc || !edited ? (
-        <div
-          id='pk3-editor-section'
-          className='rounded-2xl border border-teal-200/80 bg-white/90 p-8 text-center text-sm text-slate-500'
-        >
-          請先在上方「同行隊伍與電腦箱」點選任一隻寶可夢，或上傳／領取 `.pk3` 檔案。
-        </div>
-      ) : (
-        <div id='pk3-editor-section' className='space-y-4 sm:space-y-5'>
-          <Pk3SummaryCard
-            doc={doc}
-            pokemonBase={pokemonBase}
-            pokemonDetail={pokemonDetail}
-            canReset={isDirty}
-            onResetEdits={handleResetEdits}
-          />
+      {/* Main: Single Source of Truth Party & Box Manager */}
+      <PartyAndBoxPanel
+        partyHex={workspace.party}
+        box={workspace.box}
+        selectedLocation={selectedLocation}
+        pokemonList={pokemonList}
+        tradeControls={tradeControls}
+        onSelectPartySlot={(index) => {
+          setSelectedLocation({ area: 'party', index });
+        }}
+        onSelectBoxEntry={(id) => {
+          setSelectedLocation({ area: 'box', id });
+        }}
+        onClearSelection={() => setSelectedLocation(null)}
+        onAddPk3Bytes={handleAddPk3Bytes}
+        onMovePartyToBox={handleMovePartyToBox}
+        onMoveBoxToParty={handleMoveBoxToParty}
+        onRemovePartySlot={handleRemovePartySlot}
+        onRemoveBoxEntry={handleRemoveBoxEntry}
+        onExportBackup={handleExportBackup}
+        onImportBackup={handleImportBackup}
+      />
 
-          <EvEditor
-            evs={edited.evs}
-            onChange={(evs) => updateEditedAndSync({ ...edited, evs })}
-          />
-
-          {detailLoading ? (
-            <div className='rounded-2xl border border-teal-200/80 bg-white/90 p-5 text-sm text-slate-500'>
-              正在載入該寶可夢的第三世代升級招式資料...
-            </div>
-          ) : (
-            <MoveEditor
-              moves={edited.moves}
-              originalMoves={doc.editable.moves}
-              currentLevel={doc.readOnly.level}
-              pokemonDetail={pokemonDetail}
-              moveList={moveList}
-              onChange={(moves) => updateEditedAndSync({ ...edited, moves })}
-            />
-          )}
-
-          <HeldItemEditor
-            heldItemId={edited.heldItemId}
-            originalHeldItemId={doc.editable.heldItemId}
-            onChange={(heldItemId) => updateEditedAndSync({ ...edited, heldItemId })}
-          />
-
-          {validation && (validation.errors.length > 0 || validation.warnings.length > 0) && (
-            <div className='space-y-3 rounded-2xl border border-teal-200/80 bg-white/95 p-4 shadow-sm sm:p-5'>
-              {validation.errors.length > 0 && (
-                <div className='space-y-1 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800'>
-                  <div className='flex items-center gap-2 font-semibold'>
-                    <AlertTriangle className='h-4 w-4 text-red-600' />
-                    尚有未通過合法性檢查的項目（未通過前不會同步回隊伍）：
-                  </div>
-                  <ul className='list-disc space-y-0.5 pl-5 text-xs'>
-                    {validation.errors.map((err, i) => (
-                      <li key={i}>{err}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {validation.warnings.length > 0 && (
-                <div className='space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800'>
-                  {validation.warnings.map((w, i) => (
-                    <p key={i}>• {w}</p>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+      {/* Tabbed Popup Editor */}
+      {selectedLocation && doc && edited && (
+        <Pk3EditorModal
+          doc={doc}
+          edited={edited}
+          pokemonBase={pokemonBase}
+          pokemonDetail={pokemonDetail}
+          detailLoading={detailLoading}
+          moveList={moveList}
+          validation={validation}
+          canReset={isDirty}
+          onChange={updateEditedAndSync}
+          onResetEdits={handleResetEdits}
+          onClose={() => setSelectedLocation(null)}
+        />
       )}
     </div>
   );

@@ -15,6 +15,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import type { TradeControls } from './TradeCenterView';
+
 import { useMemo, useRef, useState } from 'react';
 
 interface PartyAndBoxPanelProps {
@@ -22,6 +24,7 @@ interface PartyAndBoxPanelProps {
   box: StoredBoxEntry[];
   selectedLocation: { area: 'party'; index: number } | { area: 'box'; id: string } | null;
   pokemonList: Pokemon[];
+  tradeControls?: TradeControls | null;
   onSelectPartySlot: (index: number) => void;
   onSelectBoxEntry: (id: string) => void;
   onClearSelection?: () => void;
@@ -88,6 +91,7 @@ export function PartyAndBoxPanel({
   box,
   selectedLocation,
   pokemonList,
+  tradeControls,
   onSelectPartySlot,
   onSelectBoxEntry,
   onClearSelection,
@@ -183,7 +187,7 @@ export function PartyAndBoxPanel({
               隊伍 {partyCount}/6{partyCount < 2 ? '（交換至少需 2 隻）' : ''}
             </span>
           </div>
-          <p className='text-[11px] text-slate-500'>點選任一隻寶可夢即可於下方微調能力、招式與道具</p>
+          <p className='text-[11px] text-slate-500'>點選任一隻寶可夢即可開啟微調視窗</p>
         </div>
 
         <div className='flex flex-wrap items-center gap-1.5'>
@@ -252,6 +256,24 @@ export function PartyAndBoxPanel({
         </div>
       )}
 
+      {tradeControls?.inTradeMenu && !tradeControls.isTradingAnim && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className='flex flex-wrap items-center justify-between gap-2 border-b border-teal-200 bg-teal-50/90 px-4 py-2 text-xs text-[#115e59]'
+        >
+          <span className='font-semibold'>
+            已坐上 2F 交換桌 — 點擊下方卡片「送出交換」即可提供給 Switch
+          </span>
+          <button
+            type='button'
+            onClick={tradeControls.declineTrade}
+            className='rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100'
+          >
+            取消 / 離開選單
+          </button>
+        </div>
+      )}
+
       {/* 6 Party Slots */}
       <div className='grid grid-cols-3 gap-2 p-2.5 sm:gap-2.5 sm:p-3.5 lg:grid-cols-6'>
         {parsedParty.map((doc, idx) => {
@@ -279,6 +301,8 @@ export function PartyAndBoxPanel({
           const item = getGen3Item(doc.editable.heldItemId);
           const itemName = item ? item.name.zh : `#${doc.editable.heldItemId}`;
           const hex = partyHex[idx]!;
+          const canOfferTrade = Boolean(tradeControls?.inTradeMenu && !tradeControls.isTradingAnim);
+          const isOffered = Boolean(tradeControls?.inSession && tradeControls.offeredSlot === idx);
 
           return (
             <div
@@ -292,9 +316,11 @@ export function PartyAndBoxPanel({
               }`}
               className={cn(
                 'group relative aspect-square cursor-pointer overflow-hidden rounded-xl border-2 transition-all',
-                isSelected
-                  ? 'border-[#0d9488] bg-gradient-to-b from-teal-50/90 to-emerald-50/60 shadow-sm'
-                  : 'border-slate-200 bg-gradient-to-b from-slate-50/70 to-white hover:border-teal-300 hover:from-teal-50/40',
+                isOffered
+                  ? 'border-[#0d9488] bg-gradient-to-b from-teal-50 to-emerald-50 ring-2 ring-[#0d9488]/35 shadow-sm'
+                  : isSelected
+                    ? 'border-[#0d9488] bg-gradient-to-b from-teal-50/90 to-emerald-50/60 shadow-sm'
+                    : 'border-slate-200 bg-gradient-to-b from-slate-50/70 to-white hover:border-teal-300 hover:from-teal-50/40',
               )}
             >
               {/* Main Subject: Large Centered Pixel Sprite */}
@@ -383,10 +409,33 @@ export function PartyAndBoxPanel({
                 </button>
               </div>
 
-              {/* Bottom-center overlay: Pure typographic Level over lower half of sprite */}
-              <span className='pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 font-mono text-xs font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]'>
+              {/* Bottom-center overlay: Level (+ trade offer button when sitting at trade table) */}
+              <span
+                className={cn(
+                  'pointer-events-none absolute left-1/2 -translate-x-1/2 font-mono text-xs font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]',
+                  canOfferTrade ? 'bottom-7' : 'bottom-2',
+                )}
+              >
                 Lv.{doc.readOnly.level}
               </span>
+
+              {canOfferTrade && (
+                <button
+                  type='button'
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    tradeControls?.offerSlot(idx);
+                  }}
+                  className={cn(
+                    'absolute inset-x-1.5 bottom-1.5 rounded-lg py-1 text-[10px] font-bold shadow-xs transition-colors sm:text-[11px]',
+                    isOffered
+                      ? 'bg-[#115e59] text-white'
+                      : 'bg-[#0d9488] text-white hover:bg-[#115e59]',
+                  )}
+                >
+                  {isOffered ? '已提供交換' : '送出交換'}
+                </button>
+              )}
             </div>
           );
         })}
