@@ -127,9 +127,14 @@ export function WirelessAdapterPanel({
           );
         } else {
           const debugPort = (port as { getDebugInfo?: () => Record<string, unknown> })?.getDebugInfo?.();
+          const cleanBoot = bootLog ? bootLog.replace(/\s+/g, ' ') : '';
+          const bootPreview =
+            cleanBoot.length > 160
+              ? `${cleanBoot.slice(0, 80)} ... ${cleanBoot.slice(-80)}`
+              : cleanBoot;
           const debugParts = [
             debugPort ? `USB=${JSON.stringify(debugPort)}` : null,
-            bootLog ? `boot="${bootLog.slice(-120).replace(/\s+/g, ' ')}"` : null,
+            bootPreview ? `boot="${bootPreview}"` : null,
           ].filter(Boolean);
           // Keep port reference by prompting flash directly when firmware is missing/unresponsive
           setError(

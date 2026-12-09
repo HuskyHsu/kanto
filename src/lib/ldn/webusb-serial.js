@@ -369,48 +369,50 @@ export class WebUsbSerialPort {
     }
 
     _createStreams() {
-        const packetSize = Math.max(this._inEp.packetSize || 64, 64);
+        const transferSize = Math.max((this._inEp.packetSize || 64) * 8, 512);
         const inEndpoint = this._inEp.endpointNumber;
         const outEndpoint = this._outEp.endpointNumber;
 
         this.readable = new ReadableStream({
-            pull: async (controller) => {
-                while (this._open && !this._readAborted) {
-                    try {
-                        const result = await this.usbDevice.transferIn(inEndpoint, packetSize);
-                        if (result.status !== 'ok') {
-                            if (result.status === 'stall') {
-                                await this.usbDevice.clearHalt('in', inEndpoint);
-                                continue;
+            start: (controller) => {
+                const pump = async () => {
+                    while (this._open && !this._readAborted) {
+                        try {
+                            const result = await this.usbDevice.transferIn(inEndpoint, transferSize);
+                            if (result.status !== 'ok') {
+                                if (result.status === 'stall') {
+                                    await this.usbDevice.clearHalt('in', inEndpoint);
+                                    continue;
+                                }
+                                controller.close();
+                                return;
                             }
-                            controller.close();
+                            if (!result.data || result.data.byteLength === 0) continue;
+
+                            let bytes = new Uint8Array(
+                                result.data.buffer,
+                                result.data.byteOffset,
+                                result.data.byteLength,
+                            );
+                            // FTDI prepends a 2-byte modem/line status header to every IN packet
+                            if (this._driver === 'ftdi') {
+                                if (bytes.length <= 2) continue;
+                                bytes = bytes.subarray(2);
+                            }
+                            this._rxBytes += bytes.byteLength;
+                            controller.enqueue(new Uint8Array(bytes));
+                        } catch (err) {
+                            if (!this._readAborted && this._open) {
+                                controller.error(err);
+                            } else {
+                                try { controller.close(); } catch {}
+                            }
                             return;
                         }
-                        if (!result.data || result.data.byteLength === 0) continue;
-
-                        let bytes = new Uint8Array(
-                            result.data.buffer,
-                            result.data.byteOffset,
-                            result.data.byteLength,
-                        );
-                        // FTDI prepends a 2-byte modem/line status header to every IN packet
-                        if (this._driver === 'ftdi') {
-                            if (bytes.length <= 2) continue;
-                            bytes = bytes.subarray(2);
-                        }
-                        this._rxBytes += bytes.byteLength;
-                        controller.enqueue(new Uint8Array(bytes));
-                        return;
-                    } catch (err) {
-                        if (!this._readAborted && this._open) {
-                            controller.error(err);
-                        } else {
-                            try { controller.close(); } catch {}
-                        }
-                        return;
                     }
-                }
-                try { controller.close(); } catch {}
+                    try { controller.close(); } catch {}
+                };
+                pump();
             },
             cancel: () => {
                 this._readAborted = true;
