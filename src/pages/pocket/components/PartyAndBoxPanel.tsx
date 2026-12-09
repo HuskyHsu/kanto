@@ -1,5 +1,6 @@
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getGen3Item } from '@/data/gen3/items';
+import { getGenderSymbol } from '@/lib/pk3/gender';
 import { parsePk3, Pk3ParseError } from '@/lib/pk3/parser';
 import { buildPresetPk3, GEN1_PRESETS, type PresetCategory } from '@/lib/pk3/presets';
 import { bytesToHex, downloadPk3File, hexToBytes, type StoredBoxEntry } from '@/lib/storage/pk3BoxStorage';
@@ -16,6 +17,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { GenderSymbol } from './GenderSymbol';
 import type { TradeControls } from './TradeCenterView';
 
 import { useMemo, useRef, useState } from 'react';
@@ -316,6 +318,7 @@ export function PartyAndBoxPanel({
 
           const base = pokemonMap.get(doc.readOnly.nationalId);
           const pokemonName = base?.name.zh ?? `#${doc.readOnly.nationalId}`;
+          const genderSymbol = getGenderSymbol(doc.readOnly.gender);
           const item = getGen3Item(doc.editable.heldItemId);
           const itemName = item ? item.name.zh : `#${doc.editable.heldItemId}`;
           const hex = partyHex[idx]!;
@@ -329,7 +332,7 @@ export function PartyAndBoxPanel({
                 e.stopPropagation();
                 onSelectPartySlot(idx);
               }}
-              title={`${pokemonName} · Lv.${doc.readOnly.level}${
+              title={`${pokemonName}${genderSymbol} · Lv.${doc.readOnly.level}${
                 doc.editable.heldItemId > 0 ? ` · 攜帶：${itemName}` : ''
               }`}
               className={cn(
@@ -429,13 +432,14 @@ export function PartyAndBoxPanel({
                 </button>
               </div>
 
-              {/* Bottom-center overlay: Level (+ trade offer button when sitting at trade table) */}
+              {/* Bottom-center overlay: Gender + Level (+ trade offer button when sitting at trade table) */}
               <span
                 className={cn(
-                  'pointer-events-none absolute left-1/2 -translate-x-1/2 font-mono text-xs font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]',
+                  'pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-xs font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]',
                   canOfferTrade ? 'bottom-7' : 'bottom-2',
                 )}
               >
+                <GenderSymbol gender={doc.readOnly.gender} className='mr-0.5 text-[13px]' />
                 Lv.{doc.readOnly.level}
               </span>
 
@@ -601,6 +605,7 @@ export function PartyAndBoxPanel({
               {parsedBox.map(({ entry, doc }) => {
                 const base = pokemonMap.get(doc.readOnly.nationalId);
                 const pokemonName = base?.name.zh ?? `#${doc.readOnly.nationalId}`;
+                const genderSymbol = getGenderSymbol(doc.readOnly.gender);
                 const item = getGen3Item(doc.editable.heldItemId);
                 const itemName = item ? item.name.zh : `#${doc.editable.heldItemId}`;
                 const isSelected =
@@ -612,7 +617,7 @@ export function PartyAndBoxPanel({
                       e.stopPropagation();
                       onSelectBoxEntry(entry.id);
                     }}
-                    title={`${pokemonName} · Lv.${doc.readOnly.level}${
+                    title={`${pokemonName}${genderSymbol} · Lv.${doc.readOnly.level}${
                       doc.editable.heldItemId > 0 ? ` · 攜帶：${itemName}` : ''
                     }`}
                     className={cn(
@@ -707,8 +712,9 @@ export function PartyAndBoxPanel({
                       </button>
                     </div>
 
-                    {/* Bottom-center overlay: Pure typographic Level */}
-                    <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[10px] font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_2px_rgba(255,255,255,1),0_0_4px_rgba(255,255,255,0.95)]'>
+                    {/* Bottom-center overlay: Pure typographic Gender + Level */}
+                    <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_2px_rgba(255,255,255,1),0_0_4px_rgba(255,255,255,0.95)]'>
+                      <GenderSymbol gender={doc.readOnly.gender} className='mr-0.5 text-[11px]' />
                       Lv.{doc.readOnly.level}
                     </span>
                   </div>

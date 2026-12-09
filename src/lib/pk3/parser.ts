@@ -1,5 +1,6 @@
 import { gen3InternalToNational, getExpGroupByNationalId } from '../../data/gen3/speciesMap.ts';
 import type { Pk3Document, Pk3MoveSlot } from '../../types/pk3.ts';
+import { SPECIES } from '../ldn/trade/pk3-data.js';
 import { decodeGen3String } from './charset.ts';
 import { computeChecksum, getSubstructureOffsets, xorSubstructures } from './crypto.ts';
 import { getLevelFromExp } from './exp.ts';
@@ -133,6 +134,17 @@ export function parsePk3(buffer: ArrayBuffer | Uint8Array): Pk3Document {
   const shinyVal = tid ^ sid ^ (pid & 0xffff) ^ ((pid >>> 16) & 0xffff);
   const isShiny = shinyVal < 8;
   const natureIndex = (pid >>> 0) % 25;
+  const genderRatio = SPECIES[nationalId]?.[7] ?? 255;
+  const gender: 0 | 1 | 2 =
+    genderRatio === 255
+      ? 2
+      : genderRatio === 254
+        ? 1
+        : genderRatio === 0
+          ? 0
+          : (pid & 0xff) < genderRatio
+            ? 1
+            : 0;
 
   return {
     readOnly: {
@@ -148,6 +160,7 @@ export function parsePk3(buffer: ArrayBuffer | Uint8Array): Pk3Document {
       hasSpecies,
       isEgg,
       isShiny,
+      gender,
       natureIndex,
       internalSpeciesId,
       nationalId,

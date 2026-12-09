@@ -3,12 +3,14 @@ import { getGen3Item } from '@/data/gen3/items';
 import type { EspDevice } from '@/lib/ldn/esp';
 import { parse as parseLdnPk3 } from '@/lib/ldn/trade/pk3';
 import { CancelledError, TradeSession, type TradeEvent } from '@/lib/ldn/trade/session';
+import { getGenderSymbol } from '@/lib/pk3/gender';
 import { parsePk3 } from '@/lib/pk3/parser';
 import { hexToBytes } from '@/lib/storage/pk3BoxStorage';
 import { cn } from '@/lib/utils';
 import type { Pokemon } from '@/types/pokemon';
 import { ArrowLeftRight, Box, CheckCircle2, Download, Loader2, Radio, Sparkles, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { GenderSymbol } from './GenderSymbol';
 
 export interface TradeControls {
   inSession: boolean;
@@ -527,7 +529,7 @@ export function TradeCenterView({
                 {opponentParty.map((mon, idx) => {
                   if (!mon) return null;
                   const oppItem = mon.heldItem > 0 ? getGen3Item(mon.heldItem) : undefined;
-                  const genderSymbol = mon.gender === 0 ? '♂' : mon.gender === 1 ? '♀' : '';
+                  const genderSymbol = getGenderSymbol(mon.gender);
                   return (
                     <div
                       key={idx}
@@ -570,14 +572,10 @@ export function TradeCenterView({
                         </div>
                       )}
                       {genderSymbol && (
-                        <span
-                          className={cn(
-                            'pointer-events-none absolute top-1 right-1.5 text-[11px] font-extrabold',
-                            mon.gender === 0 ? 'text-sky-600' : 'text-rose-500',
-                          )}
-                        >
-                          {genderSymbol}
-                        </span>
+                        <GenderSymbol
+                          gender={mon.gender}
+                          className='pointer-events-none absolute top-1 right-1.5 text-xs'
+                        />
                       )}
                       <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[11px] font-extrabold tracking-tight text-slate-700 [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]'>
                         Lv.{mon.level}

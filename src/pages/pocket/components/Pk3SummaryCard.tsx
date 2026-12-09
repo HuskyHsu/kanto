@@ -1,10 +1,12 @@
 import { useLanguage } from '@/contexts/LanguageContext';
+import { getGen3BallName, getGen3GameName, getGen3LocationName } from '@/data/gen3/origins';
 import { BgClass, FromClass, ToClass } from '@/lib/color';
 import { GEN3_NATURES } from '@/lib/pk3/natures';
 import { cn } from '@/lib/utils';
 import type { Pk3Document } from '@/types/pk3';
 import type { DetailedPokemon, Pokemon } from '@/types/pokemon';
 import { Lock, RotateCcw, ShieldCheck, Sparkles } from 'lucide-react';
+import { GenderSymbol } from './GenderSymbol';
 
 interface Pk3SummaryCardProps {
   doc: Pk3Document;
@@ -93,7 +95,8 @@ export function Pk3SummaryCard({
               <span className='absolute top-1.5 left-2 font-mono text-[11px] font-bold text-slate-400'>
                 #{String(readOnly.nationalId).padStart(3, '0')}
               </span>
-              <span className='absolute top-1.5 right-2 font-mono text-xs font-extrabold text-[#0f766e]'>
+              <span className='absolute top-1.5 right-2 inline-flex items-center font-mono text-xs font-extrabold text-[#0f766e]'>
+                <GenderSymbol gender={readOnly.gender} className='mr-0.5 text-[13px]' />
                 Lv.{readOnly.level}
               </span>
               <div
@@ -124,8 +127,9 @@ export function Pk3SummaryCard({
             <div className='grid min-w-0 flex-1 grid-cols-2 gap-2 md:content-stretch'>
               <div className='flex flex-col justify-center rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2'>
                 <div className='whitespace-nowrap text-[11px] font-medium text-slate-400'>初訓家</div>
-                <div className='mt-0.5 truncate text-sm font-bold text-slate-800 sm:text-base'>
-                  {readOnly.otName}
+                <div className='mt-0.5 flex items-center gap-1 truncate text-sm font-bold text-slate-800 sm:text-base'>
+                  <span className='truncate'>{readOnly.otName}</span>
+                  <GenderSymbol gender={readOnly.otGender} className='shrink-0 text-xs' />
                 </div>
               </div>
 
@@ -214,8 +218,28 @@ export function Pk3SummaryCard({
                 <span className='font-semibold text-slate-700'>{readOnly.exp.toLocaleString()}</span>
               </div>
               <div>
-                <span className='text-slate-400'>遇見 </span>
-                <span className='font-semibold text-slate-700'>Lv.{readOnly.metLevel}</span>
+                <span className='text-slate-400'>遇見地點 </span>
+                <span className='font-sans font-semibold text-slate-700'>
+                  {getGen3LocationName(readOnly.metLocation)}
+                </span>
+              </div>
+              <div>
+                <span className='text-slate-400'>遇見等級 </span>
+                <span className='font-semibold text-slate-700'>
+                  {readOnly.metLevel === 0 ? '孵蛋' : `Lv.${readOnly.metLevel}`}
+                </span>
+              </div>
+              <div>
+                <span className='text-slate-400'>出身遊戲 </span>
+                <span className='font-sans font-semibold text-slate-700'>
+                  {getGen3GameName(readOnly.gameOfOrigin)}
+                </span>
+              </div>
+              <div>
+                <span className='text-slate-400'>捕獲球種 </span>
+                <span className='font-sans font-semibold text-slate-700'>
+                  {getGen3BallName(readOnly.ballId)}
+                </span>
               </div>
               <div>
                 <span className='text-slate-400'>Checksum </span>
@@ -235,7 +259,12 @@ export function Pk3SummaryCard({
               <span>TID: {String(readOnly.tid).padStart(5, '0')}</span>
               <span>PID: 0x{readOnly.pid.toString(16).toUpperCase().padStart(8, '0')}</span>
               <span>EXP: {readOnly.exp.toLocaleString()}</span>
-              <span>遇見: Lv.{readOnly.metLevel}</span>
+              <span>
+                遇見地點: {getGen3LocationName(readOnly.metLocation)} (
+                {readOnly.metLevel === 0 ? '孵蛋' : `Lv.${readOnly.metLevel}`})
+              </span>
+              <span>出身: {getGen3GameName(readOnly.gameOfOrigin)}</span>
+              <span>球種: {getGen3BallName(readOnly.ballId)}</span>
               <span>Checksum: 0x{readOnly.checksum.toString(16).toUpperCase().padStart(4, '0')}</span>
             </div>
           </details>

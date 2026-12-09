@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EvEditor } from './EvEditor';
+import { GenderSymbol } from './GenderSymbol';
 import { HeldItemEditor } from './HeldItemEditor';
 import { MoveEditor } from './MoveEditor';
 import { Pk3SummaryCard } from './Pk3SummaryCard';
@@ -137,7 +138,8 @@ export function Pk3EditorModal({
                 <span className='text-xs font-medium text-slate-700/85'>
                   ({displayName[displayLanguage]})
                 </span>
-                <span className='font-mono text-xs font-extrabold text-[#0f766e]'>
+                <span className='inline-flex items-center gap-0.5 font-mono text-xs font-extrabold text-[#0f766e]'>
+                  <GenderSymbol gender={readOnly.gender} className='text-sm' />
                   Lv.{readOnly.level}
                 </span>
                 <span

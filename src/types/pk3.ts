@@ -35,6 +35,7 @@ export interface Pk3ReadOnlyInfo {
   hasSpecies: boolean;
   isEgg: boolean;
   isShiny: boolean;
+  gender: 0 | 1 | 2; // 0=male, 1=female, 2=none
   natureIndex: number; // 0..24 (PID % 25)
   internalSpeciesId: number;
   nationalId: number;
