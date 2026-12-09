@@ -4,6 +4,12 @@
 
 import { KIND, FrameDecoder, buildFrame } from './wire.js';
 import { parseKeyStatus } from './keys.js';
+import {
+    getWebUsbPorts,
+    isWebUsbSerialAvailable,
+    requestWebUsbPort,
+    shouldUseWebUsb,
+} from './webusb-serial.js';
 
 // Native USB Serial/JTAG (S3, C3, C6), then dev-board USB-UART bridges (CP210x, CH34x, FTDI).
 export const ESP_FILTERS = [
@@ -79,11 +85,32 @@ export class EspDevice extends EventTarget {
     }
 
     static available() {
-        return typeof navigator !== 'undefined' && Boolean(navigator.serial);
+        return isWebUsbSerialAvailable();
+    }
+
+    static isWebUsbFallback() {
+        return shouldUseWebUsb();
     }
 
     static requestPort() {
+        if (shouldUseWebUsb()) {
+            return requestWebUsbPort(ESP_FILTERS);
+        }
         return navigator.serial.requestPort({ filters: ESP_FILTERS });
+    }
+
+    static async getPorts() {
+        if (shouldUseWebUsb()) {
+            return getWebUsbPorts(ESP_FILTERS);
+        }
+        if (typeof navigator === 'undefined' || !navigator.serial?.getPorts) {
+            return [];
+        }
+        try {
+            return await navigator.serial.getPorts();
+        } catch {
+            return [];
+        }
     }
 
     async open(port) {
@@ -440,12 +467,18 @@ export async function reopenPort(previous, attempts = 12) {
     for (let attempt = 0; attempt < attempts; attempt++) {
         await sleep(attempt === 0 ? 1200 : 700);
         let candidates = [];
-        try { candidates = await navigator.serial.getPorts(); } catch {}
+        try { candidates = await EspDevice.getPorts(); } catch {}
         candidates = candidates.filter((port) => {
             const info = safeInfo(port);
             return info.usbVendorId === wanted.usbVendorId && info.usbProductId === wanted.usbProductId;
         });
-        if (candidates.includes(previous)) candidates = [previous, ...candidates.filter((p) => p !== previous)];
+        const sameIdx = candidates.findIndex(
+            (p) => p === previous || (previous?.usbDevice && p?.usbDevice === previous.usbDevice),
+        );
+        if (sameIdx > 0) {
+            const [same] = candidates.splice(sameIdx, 1);
+            candidates.unshift(same);
+        }
         for (const port of candidates) {
             const device = new EspDevice();
             try {

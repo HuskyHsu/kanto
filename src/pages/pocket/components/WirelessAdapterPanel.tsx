@@ -39,6 +39,7 @@ export function WirelessAdapterPanel({
   const autoTriedRef = useRef(false);
 
   const serialSupported = EspDevice.available();
+  const webUsbFallback = EspDevice.isWebUsbFallback();
 
   const inspectAndNotify = async (dev: EspDevice) => {
     let keys: KeyStatusFlags | null = null;
@@ -73,16 +74,9 @@ export function WirelessAdapterPanel({
   useEffect(() => {
     if (!serialSupported || device || autoTriedRef.current) return;
     autoTriedRef.current = true;
-    const serial = (
-      navigator as unknown as {
-        serial?: { getPorts?: () => Promise<Array<{ getInfo?: () => { usbVendorId?: number } }>> };
-      }
-    ).serial;
-    if (!serial?.getPorts) return;
 
     const allowedVendors = new Set(ESP_FILTERS.map((f) => f.usbVendorId));
-    serial
-      .getPorts()
+    EspDevice.getPorts()
       .then(async (ports) => {
         const matched = ports.find((p) => {
           const vid = p.getInfo?.()?.usbVendorId;
@@ -261,6 +255,11 @@ export function WirelessAdapterPanel({
               <Radio className={cn('h-4 w-4 shrink-0', isReady ? 'text-emerald-400' : 'text-amber-400')} />
               <span className='font-bold text-slate-100'>ESP32 無線轉接器</span>
               <span className='text-slate-400'>{device ? '（設定中）' : '（未連線）'}</span>
+              {webUsbFallback && (
+                <span className='rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-teal-300'>
+                  WebUSB
+                </span>
+              )}
             </>
           )}
         </div>
@@ -308,7 +307,7 @@ export function WirelessAdapterPanel({
         <div className='space-y-3 border-t border-slate-800 bg-white p-4'>
         {!serialSupported && (
           <div className='rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800'>
-            目前瀏覽器不支援 Web Serial API（請使用電腦版 Chrome / Edge，或 Android Chrome 148+）。
+            目前瀏覽器不支援 Web Serial / WebUSB API（請使用電腦版 Chrome / Edge，或 Android 版 Chrome）。
           </div>
         )}
 

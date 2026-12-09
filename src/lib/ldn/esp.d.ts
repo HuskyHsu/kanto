@@ -25,7 +25,9 @@ export declare class EspDevice extends EventTarget {
   baudRate: number;
 
   static available(): boolean;
+  static isWebUsbFallback(): boolean;
   static requestPort(): Promise<unknown>;
+  static getPorts(): Promise<Array<{ getInfo?: () => { usbVendorId?: number; usbProductId?: number } }>>;
 
   open(port: unknown): Promise<void>;
   close(): Promise<unknown>;
