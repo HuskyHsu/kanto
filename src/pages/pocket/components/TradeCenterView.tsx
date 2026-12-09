@@ -8,7 +8,7 @@ import { hexToBytes } from '@/lib/storage/pk3BoxStorage';
 import { cn } from '@/lib/utils';
 import type { Pokemon } from '@/types/pokemon';
 import { ArrowLeftRight, CheckCircle2, Download, Loader2, Radio, Sparkles, XCircle } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface TradeCenterViewProps {
   device: EspDevice | null;
@@ -28,6 +28,8 @@ interface OpponentMonSummary {
   level: number;
   isShiny: boolean;
   isEgg: boolean;
+  gender: number; // 0=male, 1=female, 2=none
+  heldItem: number;
 }
 
 const PHASE_MESSAGE_ZH: Record<string, string> = {
@@ -70,6 +72,7 @@ export function TradeCenterView({
   const [opponentName, setOpponentName] = useState<string>('');
   const [opponentParty, setOpponentParty] = useState<(OpponentMonSummary | null)[]>([]);
   const [inTradeMenu, setInTradeMenu] = useState(false);
+  const [offeredSlot, setOfferedSlot] = useState<number | null>(null);
   const [isTradingAnim, setIsTradingAnim] = useState(false);
   const [lastReceived, setLastReceived] = useState<{
     slot: number;
@@ -100,6 +103,13 @@ export function TradeCenterView({
   const partyCount = parsedParty.filter(Boolean).length;
   const canEnterRoom = isAdapterReady && partyCount >= 2;
 
+  // Abort active trade session if user switches tabs or leaves /pocket
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
   const handleEvent = (ev: TradeEvent) => {
     switch (ev.event) {
       case 'phase':
@@ -110,10 +120,23 @@ export function TradeCenterView({
         break;
       case 'menu':
         setInTradeMenu(true);
+        setOfferedSlot(null);
         setIsTradingAnim(false);
         setPhaseMessage('交換選單已開啟！請點選我方要送出的寶可夢。');
         break;
+      case 'offer':
+        if (ev.taken) {
+          setOfferedSlot(ev.slot);
+          setPhaseMessage(`已選定送出 #${ev.slot + 1}，等待 Switch 確認交換…`);
+        }
+        break;
+      case 'declining':
+        if (ev.value) {
+          setOfferedSlot(null);
+        }
+        break;
       case 'trading':
+        setInTradeMenu(false);
         setIsTradingAnim(true);
         setPhaseMessage('正在進行通信交換中… 請勿關閉視窗或拔除 ESP32！');
         break;
@@ -131,6 +154,8 @@ export function TradeCenterView({
               level: pk.level,
               isShiny: pk.isShiny,
               isEgg: pk.isEgg,
+              gender: pk.gender,
+              heldItem: pk.heldItem,
             };
           } catch {
             return null;
@@ -140,6 +165,8 @@ export function TradeCenterView({
         break;
       }
       case 'received': {
+        setInTradeMenu(false);
+        setOfferedSlot(null);
         setIsTradingAnim(false);
         onTradeReceived(ev.slot, ev.pk3);
         try {
@@ -152,10 +179,10 @@ export function TradeCenterView({
             level: doc.readOnly.level,
           });
           setPhaseMessage(
-            `交換成功！已收到 ${base?.name.zh ?? `#${doc.readOnly.nationalId}`}（Lv.${doc.readOnly.level}），存入隊伍格 #${ev.slot + 1}。`,
+            `交換成功！已收到 ${base?.name.zh ?? `#${doc.readOnly.nationalId}`}（Lv.${doc.readOnly.level}），正在等待 Switch 存檔同步…`,
           );
         } catch {
-          setPhaseMessage(`交換成功！已更新隊伍格 #${ev.slot + 1}。`);
+          setPhaseMessage(`交換成功！已更新隊伍格 #${ev.slot + 1}，正在等待 Switch 存檔同步…`);
         }
         break;
       }
@@ -168,6 +195,7 @@ export function TradeCenterView({
     setLastReceived(null);
     setOpponentParty([]);
     setInTradeMenu(false);
+    setOfferedSlot(null);
     setIsTradingAnim(false);
     setInSession(true);
 
@@ -194,6 +222,7 @@ export function TradeCenterView({
       abortRef.current = null;
       setInSession(false);
       setInTradeMenu(false);
+      setOfferedSlot(null);
       setIsTradingAnim(false);
     }
   };
@@ -233,7 +262,9 @@ export function TradeCenterView({
               className='inline-flex items-center gap-1.5 rounded-xl bg-[#0d9488] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-40'
             >
               <Radio className='h-3.5 w-3.5' />
-              開始等待 Switch 連線
+              {isAdapterReady && partyCount < 2
+                ? `需至少 2 隻寶可夢 (${partyCount}/2)`
+                : '開始等待 Switch 連線'}
             </button>
           ) : (
             <button
@@ -250,26 +281,32 @@ export function TradeCenterView({
 
       <div className='space-y-4 p-4'>
         {/* GBA Dialogue Box */}
-        <div className='rounded-xl border-2 border-slate-700 bg-slate-900 px-4 py-3 text-xs leading-relaxed text-emerald-100 shadow-inner'>
+        <div className='flex min-h-[54px] items-center rounded-xl border-2 border-slate-700 bg-slate-900 px-4 py-2.5 text-xs leading-relaxed text-emerald-100 shadow-inner'>
           <div className='flex items-center gap-2'>
             {inSession && <Loader2 className='h-4 w-4 shrink-0 animate-spin text-emerald-400' />}
-            <span className='font-medium'>{phaseMessage}</span>
-          </div>
-          {!inSession && canEnterRoom && (
-            <p className='mt-1 text-[11px] text-slate-400'>
-              操作提示：點擊「開始等待 Switch 連線」後，請依下方《火紅／葉綠》2F 當房主步驟操作。
-            </p>
-          )}
-        </div>
-
-        {/* Switch Host Step-by-Step Guide (synced with displayLanguage) */}
-        <div className='rounded-xl border border-teal-200 bg-teal-50/50 p-3.5 text-xs text-slate-700'>
-          <div className='mb-2.5 flex flex-wrap items-center justify-between gap-2'>
-            <span className='font-bold text-[#115e59]'>
-              Switch《火紅／葉綠》2F 交換中心操作步驟（Switch 當房主 ·{' '}
-              {displayLanguage === 'ja' ? '日文版' : '英文版'}）
+            <span className='font-medium'>
+              {!inSession && !lastReceived
+                ? !isAdapterReady
+                  ? '請先連接並設定好 ESP32 無線轉接器，再進入 2F 交換中心。'
+                  : partyCount < 2
+                    ? `同行隊伍目前只有 ${partyCount} 隻，進入 2F 交換中心至少需要 2 隻寶可夢。`
+                    : '無線轉接器已就緒！點擊「開始等待 Switch 連線」後依下方步驟開房。'
+                : phaseMessage}
             </span>
           </div>
+        </div>
+
+        {/* Switch Host Step-by-Step Guide (collapsible, synced with displayLanguage) */}
+        <details className='group rounded-xl border border-teal-200 bg-teal-50/50 text-xs text-slate-700'>
+          <summary className='flex cursor-pointer select-none items-center justify-between gap-2 px-3.5 py-2.5 font-bold text-[#115e59] hover:bg-teal-50'>
+            <span>
+              Switch《火紅／葉綠》2F 開房操作步驟（{displayLanguage === 'ja' ? '日文版' : '英文版'}）
+            </span>
+            <span className='text-[11px] font-medium text-teal-700 group-open:hidden'>展開說明 ▾</span>
+            <span className='hidden text-[11px] font-medium text-teal-700 group-open:inline'>收合 ▴</span>
+          </summary>
+
+          <div className='border-t border-teal-200/70 px-3.5 py-3'>
 
           {displayLanguage === 'ja' ? (
             <ol className='list-decimal space-y-1.5 pl-4 leading-relaxed'>
@@ -360,7 +397,8 @@ export function TradeCenterView({
               </li>
             </ol>
           )}
-        </div>
+          </div>
+        </details>
 
         {error && (
           <div className='rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800'>
@@ -400,11 +438,16 @@ export function TradeCenterView({
                 </div>
               ) : (
                 <div className='grid grid-cols-3 gap-1.5 sm:grid-cols-6'>
-                  {opponentParty.map((mon, idx) =>
-                    mon ? (
+                  {opponentParty.map((mon, idx) => {
+                    if (!mon) return null;
+                    const oppItem = mon.heldItem > 0 ? getGen3Item(mon.heldItem) : undefined;
+                    const genderSymbol = mon.gender === 0 ? '♂' : mon.gender === 1 ? '♀' : '';
+                    return (
                       <div
                         key={idx}
-                        title={`${mon.name} · Lv.${mon.level}`}
+                        title={`${mon.name}${genderSymbol} · Lv.${mon.level}${
+                          mon.heldItem > 0 ? ` · 攜帶：${oppItem?.name.zh ?? `#${mon.heldItem}`}` : ''
+                        }`}
                         className='group relative aspect-square overflow-hidden rounded-xl border-2 border-slate-200 bg-gradient-to-b from-slate-50/70 to-white'
                       >
                         <div className='flex h-full w-full items-center justify-center'>
@@ -415,22 +458,47 @@ export function TradeCenterView({
                             style={{ imageRendering: 'pixelated' }}
                           />
                         </div>
-                        {mon.isShiny && (
-                          <div className='absolute top-1 left-1'>
-                            <span
-                              title='異色寶可夢'
-                              className='inline-flex shrink-0 rounded-md bg-amber-50/95 p-0.5 shadow-2xs ring-1 ring-amber-200/80 backdrop-blur-xs'
-                            >
-                              <Sparkles className='h-2.5 w-2.5 text-amber-500' />
-                            </span>
+                        {(mon.isShiny || oppItem) && (
+                          <div className='absolute top-1 left-1 flex items-center gap-0.5'>
+                            {mon.isShiny && (
+                              <span
+                                title='異色寶可夢'
+                                className='inline-flex shrink-0 rounded-md bg-amber-50/95 p-0.5 shadow-2xs ring-1 ring-amber-200/80 backdrop-blur-xs'
+                              >
+                                <Sparkles className='h-2.5 w-2.5 text-amber-500' />
+                              </span>
+                            )}
+                            {oppItem && (
+                              <span
+                                title={`攜帶道具：${oppItem.name.zh}`}
+                                className='inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/85 shadow-2xs ring-1 ring-amber-200/70 backdrop-blur-xs'
+                              >
+                                <img
+                                  src={`${import.meta.env.BASE_URL}images/gen3Item/${mon.heldItem}.png`}
+                                  alt={oppItem.name.zh}
+                                  className='h-4 w-4 object-contain'
+                                  style={{ imageRendering: 'pixelated' }}
+                                />
+                              </span>
+                            )}
                           </div>
+                        )}
+                        {genderSymbol && (
+                          <span
+                            className={cn(
+                              'pointer-events-none absolute top-1 right-1.5 text-[11px] font-extrabold',
+                              mon.gender === 0 ? 'text-sky-600' : 'text-rose-500',
+                            )}
+                          >
+                            {genderSymbol}
+                          </span>
                         )}
                         <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[11px] font-extrabold tracking-tight text-slate-700 [text-shadow:0_1px_3px_rgba(255,255,255,1),0_0_6px_rgba(255,255,255,0.95)]'>
                           Lv.{mon.level}
                         </span>
                       </div>
-                    ) : null,
-                  )}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -458,23 +526,34 @@ export function TradeCenterView({
                   const item = getGen3Item(doc.editable.heldItemId);
                   const itemName = item ? item.name.zh : `#${doc.editable.heldItemId}`;
                   const clickable = inTradeMenu && !isTradingAnim;
+                  const isOffered = offeredSlot === idx;
 
                   return (
                     <button
                       key={idx}
                       type='button'
                       disabled={!clickable}
-                      onClick={() => sessionRef.current?.offerSlot(idx)}
+                      onClick={() => {
+                        setOfferedSlot(idx);
+                        sessionRef.current?.offerSlot(idx);
+                      }}
                       title={`${pokemonName} · Lv.${doc.readOnly.level}${
                         doc.editable.heldItemId > 0 ? ` · 攜帶：${itemName}` : ''
                       }`}
                       className={cn(
                         'group relative aspect-square overflow-hidden rounded-xl border-2 text-left transition-all',
-                        clickable
-                          ? 'cursor-pointer border-slate-200 bg-gradient-to-b from-slate-50/70 to-white hover:border-[#0d9488] hover:from-teal-50/80 hover:to-emerald-50/60 hover:shadow-sm'
-                          : 'cursor-not-allowed border-slate-200 bg-gradient-to-b from-slate-50/70 to-white opacity-60',
+                        isOffered
+                          ? 'border-[#0d9488] bg-teal-50 ring-2 ring-[#0d9488]/40 shadow-sm'
+                          : clickable
+                            ? 'cursor-pointer border-slate-200 bg-gradient-to-b from-slate-50/70 to-white hover:border-[#0d9488] hover:from-teal-50/80 hover:to-emerald-50/60 hover:shadow-sm'
+                            : 'cursor-not-allowed border-slate-200 bg-gradient-to-b from-slate-50/70 to-white opacity-60',
                       )}
                     >
+                      {isOffered && (
+                        <span className='absolute top-1 right-1 z-10 rounded bg-[#0d9488] px-1 py-0.2 text-[9px] font-bold text-white'>
+                          已選
+                        </span>
+                      )}
                       {/* Main Subject: Large Centered Pixel Sprite */}
                       <div className='flex h-full w-full items-center justify-center'>
                         <img

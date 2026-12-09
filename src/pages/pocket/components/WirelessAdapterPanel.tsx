@@ -1,10 +1,16 @@
-import { EspDevice, reopenPort, type EspDeviceInfo, type KeyStatusFlags } from '@/lib/ldn/esp';
+import {
+  ESP_FILTERS,
+  EspDevice,
+  reopenPort,
+  type EspDeviceInfo,
+  type KeyStatusFlags,
+} from '@/lib/ldn/esp';
 import { flashBridge } from '@/lib/ldn/flash-esp';
 import { parseProdKeys } from '@/lib/ldn/keys';
 import { loadManifest, type FirmwareManifest } from '@/lib/ldn/manifest';
 import { cn } from '@/lib/utils';
-import { AlertCircle, CheckCircle2, Cpu, KeyRound, Radio, Unplug, Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, Cpu, KeyRound, Loader2, Radio, Unplug, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 interface WirelessAdapterPanelProps {
   device: EspDevice | null;
@@ -25,9 +31,12 @@ export function WirelessAdapterPanel({
 }: WirelessAdapterPanelProps) {
   const keyInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [statusText, setStatusText] = useState<string | null>(null);
   const [flashProgress, setFlashProgress] = useState<number | null>(null);
+  const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const autoTriedRef = useRef(false);
 
   const serialSupported = EspDevice.available();
 
@@ -41,6 +50,62 @@ export function WirelessAdapterPanel({
     onConnected(dev, dev.info, keys);
   };
 
+  // Track ESP32 restart/reattach/disconnect events (e.g. when Switch leaves a room)
+  useEffect(() => {
+    if (!device) return;
+    const onRestarted = () => setRestarting(true);
+    const onReattached = () => setRestarting(false);
+    const onDisconnected = () => {
+      setRestarting(false);
+      onDisconnected();
+    };
+    device.addEventListener('restarted', onRestarted);
+    device.addEventListener('reattached', onReattached);
+    device.addEventListener('disconnected', onDisconnected);
+    return () => {
+      device.removeEventListener('restarted', onRestarted);
+      device.removeEventListener('reattached', onReattached);
+      device.removeEventListener('disconnected', onDisconnected);
+    };
+  }, [device]);
+
+  // Auto-reconnect previously authorized ESP32 port once on mount
+  useEffect(() => {
+    if (!serialSupported || device || autoTriedRef.current) return;
+    autoTriedRef.current = true;
+    const serial = (
+      navigator as unknown as {
+        serial?: { getPorts?: () => Promise<Array<{ getInfo?: () => { usbVendorId?: number } }>> };
+      }
+    ).serial;
+    if (!serial?.getPorts) return;
+
+    const allowedVendors = new Set(ESP_FILTERS.map((f) => f.usbVendorId));
+    serial
+      .getPorts()
+      .then(async (ports) => {
+        const matched = ports.find((p) => {
+          const vid = p.getInfo?.()?.usbVendorId;
+          return typeof vid === 'number' && allowedVendors.has(vid);
+        });
+        if (!matched) return;
+        setBusy(true);
+        setConnecting(true);
+        const dev = new EspDevice();
+        try {
+          await dev.open(matched);
+          await inspectAndNotify(dev);
+        } catch {
+          await dev.close().catch(() => {});
+        } finally {
+          setConnecting(false);
+          setBusy(false);
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleConnect = async () => {
     setError(null);
     setStatusText(null);
@@ -51,13 +116,11 @@ export function WirelessAdapterPanel({
       }
       const port = await EspDevice.requestPort();
       const dev = new EspDevice();
-      setStatusText('正在連接 ESP32...');
+      setConnecting(true);
       try {
         await dev.open(port);
         await inspectAndNotify(dev);
-        setStatusText(null);
       } catch (openErr) {
-        setStatusText(null);
         const bootLog = (dev as unknown as { bootText?: string }).bootText?.trim();
         console.warn('[ESP32] connect failed:', openErr, bootLog ? `\nbootText:\n${bootLog}` : '');
         await dev.close().catch(() => {});
@@ -81,6 +144,7 @@ export function WirelessAdapterPanel({
         setError(err instanceof Error ? err.message : '無法開啟序列埠裝置。');
       }
     } finally {
+      setConnecting(false);
       setBusy(false);
     }
   };
@@ -150,37 +214,81 @@ export function WirelessAdapterPanel({
       setStatusText(null);
       setError(err instanceof Error ? err.message : '寫入金鑰失敗。');
     } finally {
+      setConnecting(false);
       setBusy(false);
     }
   };
 
   const isReady = Boolean(device?.attached && deviceInfo && keyStatus?.complete);
+  const showCompactReady = isReady && !busy && !statusText && !error;
+  const hasBody =
+    !showCompactReady &&
+    (!serialSupported ||
+      Boolean(statusText) ||
+      Boolean(error) ||
+      Boolean(device && !deviceInfo) ||
+      Boolean(device?.attached && deviceInfo && !keyStatus?.complete));
 
   return (
-    <div className='overflow-hidden rounded-2xl border-2 border-[#34925e] bg-white shadow-[3px_3px_0_0_rgba(52,146,94,0.18)]'>
-      <div className='flex flex-wrap items-center justify-between gap-2 border-b border-teal-100 bg-slate-900 px-4 py-3 text-white'>
-        <div className='flex items-center gap-2'>
-          <Radio className={cn('h-4 w-4', isReady ? 'text-emerald-400' : 'text-amber-400')} />
-          <span className='font-press-start text-[11px]'>WIRELESS ADAPTER</span>
-          <span className='text-xs text-slate-300'>ESP32 無線橋接器</span>
+    <div className='overflow-hidden rounded-2xl border-2 border-[#34925e] bg-slate-900 shadow-[3px_3px_0_0_rgba(52,146,94,0.18)]'>
+      <div className='flex min-h-[48px] flex-wrap items-center justify-between gap-2 px-4 py-2 text-white'>
+        <div className='flex items-center gap-2 text-xs'>
+          {showCompactReady ? (
+            restarting ? (
+              <>
+                <Loader2 className='h-4 w-4 shrink-0 animate-spin text-amber-400' />
+                <span className='font-semibold text-amber-300'>
+                  Switch 已離房，正在重置無線轉接器，請稍候...
+                </span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className='h-4 w-4 shrink-0 text-emerald-400' />
+                <span className='font-bold text-emerald-300'>無線轉接器已就緒</span>
+                <span className='text-slate-400'>
+                  ({deviceInfo?.chip} · v{deviceInfo?.version})
+                </span>
+              </>
+            )
+          ) : connecting ? (
+            <>
+              <Loader2 className='h-4 w-4 shrink-0 animate-spin text-amber-400' />
+              <span className='font-bold text-slate-100'>ESP32 無線轉接器</span>
+              <span className='text-amber-300'>（連線中...）</span>
+            </>
+          ) : (
+            <>
+              <Radio className={cn('h-4 w-4 shrink-0', isReady ? 'text-emerald-400' : 'text-amber-400')} />
+              <span className='font-bold text-slate-100'>ESP32 無線轉接器</span>
+              <span className='text-slate-400'>{device ? '（設定中）' : '（未連線）'}</span>
+            </>
+          )}
         </div>
 
         <div className='flex items-center gap-2'>
-          {isReady && (
-            <span className='inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300'>
-              <CheckCircle2 className='h-3.5 w-3.5' />
-              已就緒 ({deviceInfo?.chip})
-            </span>
+          {showCompactReady && (
+            <button
+              type='button'
+              disabled={busy || restarting}
+              onClick={handleFlash}
+              className='text-[11px] font-medium text-slate-400 underline hover:text-slate-200 disabled:opacity-40'
+            >
+              重燒韌體
+            </button>
           )}
           {!device ? (
             <button
               type='button'
               disabled={!serialSupported || busy}
               onClick={handleConnect}
-              className='inline-flex items-center gap-1.5 rounded-lg bg-[#0d9488] px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-600 disabled:opacity-40'
+              className='inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-[#0d9488] px-3 py-1 text-xs font-bold text-white hover:bg-teal-600 disabled:opacity-40'
             >
-              <Cpu className='h-3.5 w-3.5' />
-              連接 ESP32
+              {connecting ? (
+                <Loader2 className='h-3.5 w-3.5 animate-spin' />
+              ) : (
+                <Cpu className='h-3.5 w-3.5' />
+              )}
+              {connecting ? '連線中...' : '連接 ESP32'}
             </button>
           ) : (
             <button
@@ -196,7 +304,8 @@ export function WirelessAdapterPanel({
         </div>
       </div>
 
-      <div className='space-y-3 p-4'>
+      {hasBody && (
+        <div className='space-y-3 border-t border-slate-800 bg-white p-4'>
         {!serialSupported && (
           <div className='rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800'>
             目前瀏覽器不支援 Web Serial API（請使用電腦版 Chrome / Edge，或 Android Chrome 148+）。
@@ -284,17 +393,10 @@ export function WirelessAdapterPanel({
               晶片：<strong className='text-slate-800'>{deviceInfo?.chip}</strong> · 韌體 v
               {deviceInfo?.version} · 金鑰已寫入 NVS
             </span>
-            <button
-              type='button'
-              disabled={busy}
-              onClick={handleFlash}
-              className='text-[11px] font-medium text-slate-400 underline hover:text-slate-600'
-            >
-              重新燒錄韌體
-            </button>
           </div>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

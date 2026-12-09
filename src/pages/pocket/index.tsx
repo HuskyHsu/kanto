@@ -13,18 +13,10 @@ import {
   saveWorkspaceStorage,
   type Pk3WorkspaceStorage,
 } from '@/lib/storage/pk3BoxStorage';
-import { cn } from '@/lib/utils';
 import { fetchPokemonDetail } from '@/services/pokemonService';
 import type { Pk3Document, Pk3EditableData } from '@/types/pk3';
 import type { DetailedPokemon } from '@/types/pokemon';
-import {
-  AlertTriangle,
-  ArrowLeftRight,
-  CheckCircle2,
-  Download,
-  RotateCcw,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EvEditor } from './components/EvEditor';
 import { HeldItemEditor } from './components/HeldItemEditor';
@@ -50,7 +42,6 @@ export default function Pk3EditorPage() {
   const { moveList } = useMoveContext();
 
   const [workspace, setWorkspace] = useState<Pk3WorkspaceStorage>(() => loadWorkspaceStorage());
-  const [activeTab, setActiveTab] = useState<'editor' | 'trade'>('editor');
   const [selectedLocation, setSelectedLocation] = useState<SelectedLocation>(() => {
     const initial = loadWorkspaceStorage();
     const firstIdx = initial.party.findIndex(Boolean);
@@ -67,10 +58,21 @@ export default function Pk3EditorPage() {
   const [edited, setEdited] = useState<Pk3EditableData | null>(null);
   const [pokemonDetail, setPokemonDetail] = useState<DetailedPokemon | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   // Track original bytes of the currently selected Pokémon for "還原"
   const originalSelectedHexRef = useRef<string | null>(null);
+  const autoDownloadRef = useRef(workspace.autoDownloadReceived);
+  autoDownloadRef.current = workspace.autoDownloadReceived;
+
+  const espDeviceRef = useRef<EspDevice | null>(null);
+  espDeviceRef.current = espDevice;
+
+  // Close ESP32 serial port when leaving /pocket page
+  useEffect(() => {
+    return () => {
+      espDeviceRef.current?.close().catch(() => {});
+    };
+  }, []);
 
   // Persist workspace changes
   useEffect(() => {
@@ -99,7 +101,6 @@ export default function Pk3EditorPage() {
       setDoc(parsed);
       setEdited(structuredClone(parsed.editable));
       originalSelectedHexRef.current = selectedHex;
-      setExportNotice(null);
     } catch {
       setDoc(null);
       setEdited(null);
@@ -140,10 +141,14 @@ export default function Pk3EditorPage() {
     return validatePk3Edits(doc, edited, pokemonDetail);
   }, [doc, edited, pokemonDetail]);
 
+  const isDirty = useMemo(() => {
+    if (!doc || !edited) return false;
+    return JSON.stringify(edited) !== JSON.stringify(doc.editable);
+  }, [doc, edited]);
+
   // Auto-sync valid edits back into the selected party slot / box entry so Switch trades always use latest edits
   const updateEditedAndSync = (nextEdited: Pk3EditableData) => {
     setEdited(nextEdited);
-    setExportNotice(null);
     if (!doc || !selectedLocation) return;
     const check = validatePk3Edits(doc, nextEdited, pokemonDetail);
     if (!check.valid) return;
@@ -182,7 +187,6 @@ export default function Pk3EditorPage() {
       }));
       setSelectedLocation({ area: 'box', id });
     }
-    setActiveTab('editor');
   };
 
   const handleMovePartyToBox = (index: number) => {
@@ -267,7 +271,7 @@ export default function Pk3EditorPage() {
       return { ...prev, party: nextParty };
     });
 
-    if (workspace.autoDownloadReceived) {
+    if (autoDownloadRef.current) {
       const base = pokemonList.find((p) => p.pid === parsed.readOnly.nationalId);
       const namePart = base?.name.en ?? `Pokemon_${parsed.readOnly.nationalId}`;
       downloadPk3File(
@@ -280,26 +284,6 @@ export default function Pk3EditorPage() {
   const handleResetEdits = () => {
     if (!doc) return;
     updateEditedAndSync(structuredClone(doc.editable));
-  };
-
-  const handleExport = () => {
-    if (!doc || !edited || !validation?.valid) return;
-    const outBytes = serializePk3(doc, edited);
-    const verified = parsePk3(outBytes);
-    if (
-      verified.readOnly.checksum !== verified.readOnly.computedChecksum ||
-      verified.readOnly.isBadEgg
-    ) {
-      return;
-    }
-    const namePart = pokemonBase?.name.en ?? `Pokemon_${doc.readOnly.nationalId}`;
-    downloadPk3File(
-      outBytes,
-      `${String(doc.readOnly.nationalId).padStart(3, '0')}_${namePart}_Lv${doc.readOnly.level}_edited.pk3`,
-    );
-    setExportNotice(
-      `已匯出 80-byte .pk3（Checksum: 0x${verified.readOnly.checksum.toString(16).toUpperCase().padStart(4, '0')}），通過自我驗證。`,
-    );
   };
 
   const handleExportBackup = () => {
@@ -341,11 +325,9 @@ export default function Pk3EditorPage() {
         pokemonList={pokemonList}
         onSelectPartySlot={(index) => {
           setSelectedLocation({ area: 'party', index });
-          setActiveTab('editor');
         }}
         onSelectBoxEntry={(id) => {
           setSelectedLocation({ area: 'box', id });
-          setActiveTab('editor');
         }}
         onClearSelection={() => setSelectedLocation(null)}
         onAddPk3Bytes={handleAddPk3Bytes}
@@ -357,85 +339,58 @@ export default function Pk3EditorPage() {
         onImportBackup={handleImportBackup}
       />
 
-      {/* Mode Switcher: Editor vs 2F Switch Trade Center */}
-      <div className='grid grid-cols-2 gap-2 rounded-2xl border-2 border-[#34925e]/40 bg-white/85 p-1.5 shadow-xs'>
-        <button
-          type='button'
-          onClick={() => setActiveTab('editor')}
-          className={cn(
-            'flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all sm:text-sm',
-            activeTab === 'editor'
-              ? 'bg-[#0d9488] text-white shadow-xs'
-              : 'text-slate-600 hover:bg-teal-50',
-          )}
-        >
-          <SlidersHorizontal className='h-4 w-4' />
-          寶可夢微調器
-        </button>
+      {/* 2F Switch Trade Center */}
+      <div className='space-y-4'>
+        <WirelessAdapterPanel
+          device={espDevice}
+          deviceInfo={espInfo}
+          keyStatus={keyStatus}
+          onConnected={(dev, info, keys) => {
+            setEspDevice(dev);
+            setEspInfo(info);
+            setKeyStatus(keys);
+          }}
+          onDisconnected={() => {
+            setEspDevice(null);
+            setEspInfo(null);
+            setKeyStatus(null);
+          }}
+          onKeyStatusUpdated={(keys) => setKeyStatus(keys)}
+        />
 
-        <button
-          type='button'
-          onClick={() => setActiveTab('trade')}
-          className={cn(
-            'flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all sm:text-sm',
-            activeTab === 'trade'
-              ? 'bg-[#0d9488] text-white shadow-xs'
-              : 'text-slate-600 hover:bg-teal-50',
-          )}
-        >
-          <ArrowLeftRight className='h-4 w-4' />
-          <span>2F Switch 交換中心</span>
-          {isAdapterReady && (
-            <span className='h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-white' />
-          )}
-        </button>
+        <TradeCenterView
+          device={espDevice}
+          isAdapterReady={isAdapterReady}
+          partyHex={workspace.party}
+          autoDownloadReceived={workspace.autoDownloadReceived}
+          pokemonList={pokemonList}
+          onToggleAutoDownload={(next) =>
+            setWorkspace((prev) => ({ ...prev, autoDownloadReceived: next }))
+          }
+          onTradeReceived={handleTradeReceived}
+          onSelectForEdit={(slot) => {
+            setSelectedLocation({ area: 'party', index: slot });
+            document.getElementById('pk3-editor-section')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        />
       </div>
 
-      {activeTab === 'trade' ? (
-        <div className='space-y-4'>
-          <WirelessAdapterPanel
-            device={espDevice}
-            deviceInfo={espInfo}
-            keyStatus={keyStatus}
-            onConnected={(dev, info, keys) => {
-              setEspDevice(dev);
-              setEspInfo(info);
-              setKeyStatus(keys);
-            }}
-            onDisconnected={() => {
-              setEspDevice(null);
-              setEspInfo(null);
-              setKeyStatus(null);
-            }}
-            onKeyStatusUpdated={(keys) => setKeyStatus(keys)}
-          />
-
-          <TradeCenterView
-            device={espDevice}
-            isAdapterReady={isAdapterReady}
-            partyHex={workspace.party}
-            autoDownloadReceived={workspace.autoDownloadReceived}
-            pokemonList={pokemonList}
-            onToggleAutoDownload={(next) =>
-              setWorkspace((prev) => ({ ...prev, autoDownloadReceived: next }))
-            }
-            onTradeReceived={handleTradeReceived}
-            onSelectForEdit={(slot) => {
-              setSelectedLocation({ area: 'party', index: slot });
-              setActiveTab('editor');
-            }}
-          />
-        </div>
-      ) : !doc || !edited ? (
-        <div className='rounded-2xl border border-teal-200/80 bg-white/90 p-8 text-center text-sm text-slate-500'>
+      {/* Selected Pokémon Editor */}
+      {!doc || !edited ? (
+        <div
+          id='pk3-editor-section'
+          className='rounded-2xl border border-teal-200/80 bg-white/90 p-8 text-center text-sm text-slate-500'
+        >
           請先在上方「同行隊伍與電腦箱」點選任一隻寶可夢，或上傳／領取 `.pk3` 檔案。
         </div>
       ) : (
-        <div className='space-y-4 sm:space-y-5'>
+        <div id='pk3-editor-section' className='space-y-4 sm:space-y-5'>
           <Pk3SummaryCard
             doc={doc}
             pokemonBase={pokemonBase}
             pokemonDetail={pokemonDetail}
+            canReset={isDirty}
+            onResetEdits={handleResetEdits}
           />
 
           <EvEditor
@@ -464,58 +419,31 @@ export default function Pk3EditorPage() {
             onChange={(heldItemId) => updateEditedAndSync({ ...edited, heldItemId })}
           />
 
-          {/* Validation & Export Bar */}
-          <div className='space-y-4 rounded-2xl border border-teal-200/80 bg-white/95 p-4 shadow-sm sm:p-5'>
-            {validation && validation.errors.length > 0 && (
-              <div className='space-y-1 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800'>
-                <div className='flex items-center gap-2 font-semibold'>
-                  <AlertTriangle className='h-4 w-4 text-red-600' />
-                  尚有未通過合法性檢查的項目（未通過前不會同步回隊伍）：
+          {validation && (validation.errors.length > 0 || validation.warnings.length > 0) && (
+            <div className='space-y-3 rounded-2xl border border-teal-200/80 bg-white/95 p-4 shadow-sm sm:p-5'>
+              {validation.errors.length > 0 && (
+                <div className='space-y-1 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800'>
+                  <div className='flex items-center gap-2 font-semibold'>
+                    <AlertTriangle className='h-4 w-4 text-red-600' />
+                    尚有未通過合法性檢查的項目（未通過前不會同步回隊伍）：
+                  </div>
+                  <ul className='list-disc space-y-0.5 pl-5 text-xs'>
+                    {validation.errors.map((err, i) => (
+                      <li key={i}>{err}</li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className='list-disc space-y-0.5 pl-5 text-xs'>
-                  {validation.errors.map((err, i) => (
-                    <li key={i}>{err}</li>
+              )}
+
+              {validation.warnings.length > 0 && (
+                <div className='space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800'>
+                  {validation.warnings.map((w, i) => (
+                    <p key={i}>• {w}</p>
                   ))}
-                </ul>
-              </div>
-            )}
-
-            {validation && validation.warnings.length > 0 && (
-              <div className='space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800'>
-                {validation.warnings.map((w, i) => (
-                  <p key={i}>• {w}</p>
-                ))}
-              </div>
-            )}
-
-            {exportNotice && (
-              <div className='flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800'>
-                <CheckCircle2 className='h-4 w-4 shrink-0 text-emerald-600' />
-                <span>{exportNotice}</span>
-              </div>
-            )}
-
-            <div className='grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:justify-end sm:gap-3'>
-              <button
-                type='button'
-                onClick={handleResetEdits}
-                className='inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:px-4 sm:text-sm'
-              >
-                <RotateCcw className='h-4 w-4 shrink-0' />
-                還原數值
-              </button>
-
-              <button
-                type='button'
-                disabled={!validation?.valid || detailLoading}
-                onClick={handleExport}
-                className='inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0d9488] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-40 sm:px-5 sm:text-sm'
-              >
-                <Download className='h-4 w-4 shrink-0' />
-                下載此 .pk3
-              </button>
+                </div>
+              )}
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

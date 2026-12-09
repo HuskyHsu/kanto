@@ -10,6 +10,8 @@ interface Pk3SummaryCardProps {
   doc: Pk3Document;
   pokemonBase: Pokemon | undefined;
   pokemonDetail: DetailedPokemon | null;
+  canReset?: boolean;
+  onResetEdits?: () => void;
   onResetFile?: () => void;
 }
 
@@ -34,6 +36,8 @@ export function Pk3SummaryCard({
   doc,
   pokemonBase,
   pokemonDetail,
+  canReset = false,
+  onResetEdits,
   onResetFile,
 }: Pk3SummaryCardProps) {
   const { displayLanguage } = useLanguage();
@@ -110,6 +114,18 @@ export function Pk3SummaryCard({
             <ShieldCheck className='h-3.5 w-3.5' />
             合法
           </span>
+          {onResetEdits && (
+            <button
+              type='button'
+              disabled={!canReset}
+              onClick={onResetEdits}
+              title='還原為讀取時的數值'
+              className='inline-flex items-center gap-1 rounded-lg border border-slate-300/80 bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40'
+            >
+              <RotateCcw className='h-3 w-3' />
+              <span>還原</span>
+            </button>
+          )}
           {onResetFile && (
             <button
               type='button'

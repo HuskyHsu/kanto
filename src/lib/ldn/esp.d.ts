@@ -35,4 +35,5 @@ export declare class EspDevice extends EventTarget {
   sendAdapter(payload: Uint8Array): Promise<void>;
 }
 
+export declare const ESP_FILTERS: readonly { usbVendorId: number }[];
 export declare function reopenPort(previous: unknown, attempts?: number): Promise<EspDevice | null>;

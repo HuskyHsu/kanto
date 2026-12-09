@@ -6,6 +6,7 @@ export type TradeEvent =
   | { event: 'device'; model?: string; firmware?: string }
   | { event: 'room'; traded: number }
   | { event: 'menu' }
+  | { event: 'offer'; slot: number; taken: boolean }
   | { event: 'trading' }
   | { event: 'declining'; value: boolean }
   | { event: 'opponent_party'; name: string; party: (Uint8Array | null)[] }
