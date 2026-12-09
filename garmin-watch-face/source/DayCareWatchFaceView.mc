@@ -253,11 +253,11 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     }
 
     private function loadCachedSprite() as Void {
-        var desiredKey = _engine.getSpriteKey();
+        var desiredKey = "v2:" + _engine.getSpriteKey();
         var storedKey = Application.Storage.getValue("cachedSpriteKey");
         var storedBmp = Application.Storage.getValue("cachedSpriteBmp");
         if (
-            desiredKey.length() > 0 &&
+            _engine.getSpriteKey().length() > 0 &&
             storedKey instanceof Lang.String &&
             storedKey.equals(desiredKey) &&
             storedBmp != null
@@ -271,12 +271,13 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     }
 
     private function requestRemoteSpriteIfNeeded() as Void {
-        var desiredKey = _engine.getSpriteKey();
-        if (desiredKey.length() == 0) {
+        var rawKey = _engine.getSpriteKey();
+        if (rawKey.length() == 0) {
             return;
         }
+        var desiredKey = "v2:" + rawKey;
         var baseUrl = RateConfig.getSpriteBaseUrl();
-        var url = baseUrl + desiredKey + ".png";
+        var url = baseUrl + rawKey + ".png";
         Application.Storage.setValue("desiredSpriteKey", desiredKey);
         Application.Storage.setValue("desiredSpriteUrl", url);
 
@@ -384,15 +385,18 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             battPct = 100;
         }
 
-        // Date + dot + 27x14 battery icon centered around x=208, y=28
-        var dateX = CENTER_X - 24;
+        // Date + dot + 27x14 battery icon centered around x=208, y=24
+        var dateW = dc.getTextWidthInPixels(dateStr, Graphics.FONT_XTINY);
+        var totalTopW = dateW + 8 + 4 + 8 + 27;
+        var topStartX = CENTER_X - totalTopW / 2;
+
         dc.setColor(COL_DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(dateX, 28, Graphics.FONT_XTINY, dateStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(topStartX, 24, Graphics.FONT_XTINY, dateStr, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
         dc.setColor(COL_DOT, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(CENTER_X + 6, 28, 2);
+        dc.fillCircle(topStartX + dateW + 10, 24, 2);
 
-        drawBatteryIcon(dc, CENTER_X + 16, 21, battPct);
+        drawBatteryIcon(dc, topStartX + dateW + 20, 17, battPct);
 
         // Large digital clock HH:MM (FONT_NUMBER_MILD fits ~60px cap height matching mockup)
         var clockTime = System.getClockTime();
@@ -475,15 +479,16 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         if (
             _engine.hasLoadedPokemon() &&
             _cachedSpriteBmp != null &&
-            _cachedSpriteKey.equals(_engine.getSpriteKey())
+            _cachedSpriteKey.equals("v2:" + _engine.getSpriteKey())
         ) {
             var bmp = _cachedSpriteBmp as WatchUi.BitmapResource;
             var bw = bmp.getWidth();
             var bh = bmp.getHeight();
-            if (bw >= 128 && bw <= 192) {
+            if (bw >= 120 && bw <= 192) {
                 dc.drawBitmap(CENTER_X - bw / 2, 196 - bh / 2, bmp);
             } else {
-                dc.drawScaledBitmap(x0 + 16, y0 + 16, 160, 160, bmp);
+                // Exact 2x integer scale (64x64 -> 128x128) minimizes bilinear blur
+                dc.drawScaledBitmap(CENTER_X - 64, 196 - 64, 128, 128, bmp);
             }
             return;
         }
@@ -691,9 +696,8 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
 
         if (_mapper.isBodyBatteryHealing()) {
             var lvWidth = dc.getTextWidthInPixels(lvStr, Graphics.FONT_XTINY);
-            dc.setColor(COL_RED, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(hudX + lvWidth + 6, lvY, Graphics.FONT_XTINY, "+", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-            drawPixelGrid(dc, hudX + lvWidth + 16, lvY - 3, 1, ICON_HEART, { '#' => COL_RED });
+            drawPixelTextCentered(dc, hudX + lvWidth + 11, lvY, 2, "+", COL_RED);
+            drawPixelGrid(dc, hudX + lvWidth + 19, lvY - 6, 2, ICON_HEART, { '#' => COL_RED });
         }
 
         dc.setColor(COL_HUD_TEXT, Graphics.COLOR_TRANSPARENT);
