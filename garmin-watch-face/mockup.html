@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Garmin Venu 2 Plus · 416×416 寶可夢培育屋錶面模擬器</title>
+  <style>
+    :root {
+      --bg-studio: #0b0e13;
+      --bg-panel: #131820;
+      --bg-card: #0e1218;
+      --border: #232b36;
+      --text-main: #e6edf3;
+      --text-dim: #8b949e;
+      --mint: #3ee0b0;
+      --sky: #38bdf8;
+      --yellow: #facc15;
+      --red: #ff453a;
+      --orange: #ff6b35;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg-studio);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 20px 36px;
+      gap: 18px;
+    }
+
+    /* Studio Top Bar */
+    .studio-header {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .studio-title h1 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.02em;
+    }
+
+    .studio-title p {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .studio-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .seg-control {
+      display: inline-flex;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn:hover {
+      color: #ffffff;
+    }
+
+    .seg-btn.active {
+      background: rgba(62, 224, 176, 0.16);
+      color: var(--mint);
+    }
+
+    /* Main Workbench */
+    .workbench {
+      width: 100%;
+      max-width: 1040px;
+      display: grid;
+      grid-template-columns: minmax(468px, 1fr) 410px;
+      align-items: start;
+      gap: 28px;
+    }
+
+    @media (max-width: 920px) {
+      .workbench {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+    }
+
+    /* Watch Stage */
+    .watch-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding-top: 6px;
+    }
+
+    .watch-zoom-wrap {
+      transform-origin: top center;
+      transition: transform 0.2s ease;
+    }
+
+    .watch-bezel {
+      position: relative;
+      padding: 26px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 25%, #2b313a 0%, #161a20 55%, #0c0e12 100%);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.78),
+        inset 0 2px 3px rgba(255, 255, 255, 0.12),
+        inset 0 -4px 10px rgba(0, 0, 0, 0.8);
+      transition: padding 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+
+    .watch-bezel.no-bezel {
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .watch-btn {
+      position: absolute;
+      width: 8px;
+      border-radius: 0 4px 4px 0;
+      background: linear-gradient(180deg, #4b5360, #232830);
+      box-shadow: 1px 0 4px rgba(0, 0, 0, 0.6);
+    }
+    .watch-btn.top { top: 108px; height: 34px; transform: rotate(-18deg); right: 12px; }
+    .watch-btn.mid { top: 214px; height: 28px; right: -4px; }
+    .watch-btn.bot { bottom: 108px; height: 34px; transform: rotate(18deg); right: 12px; }
+    .watch-bezel.no-bezel .watch-btn { display: none; }
+
+    /* Exact 416x416 OLED Screen */
+    .watch-screen {
+      position: relative;
+      width: 416px;
+      height: 416px;
+      border-radius: 50%;
+      background: #000000;
+      overflow: hidden;
+      user-select: none;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    }
+
+    /* Mode: AOD (Pure Black OLED) */
+    .watch-screen.mode-aod .wf-root,
+    .watch-screen.mode-aod .qr-overlay {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Mode: Export QR */
+    .qr-overlay {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      color: #000000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .watch-screen.mode-qr .qr-overlay {
+      display: flex;
+    }
+
+    .qr-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #111827;
+    }
+
+    .qr-sub {
+      font-size: 11px;
+      color: #4b5563;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Optional Guide Overlay */
+    .guide-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 30;
+      transition: opacity 0.15s ease;
+    }
+    .guide-overlay.visible {
+      opacity: 1;
+    }
+    .guide-overlay::before {
+      content: "";
+      position: absolute;
+      inset: 16px;
+      border-radius: 50%;
+      border: 1px dashed rgba(62, 224, 176, 0.3);
+    }
+    .guide-cross-h {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .guide-cross-v {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    /* =========================================================
+       Watch Face Active Layout (416x416)
+       ========================================================= */
+    .wf-root {
+      position: relative;
+      width: 416px;
+      height: 416px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px 34px;
+      color: #ffffff;
+      transition: opacity 0.2s ease;
+    }
+
+    /* 1. Top Status & Digital Clock */
+    .wf-top {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      margin-top: 2px;
+    }
+
+    .wf-status-line {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #9aa4b2;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .wf-batt-icon {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .wf-status-dot {
+      color: #4f5866;
+    }
+
+    .wf-clock {
+      font-size: 66px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 2. Center Hero (192x192 Sprite + Layered Side Slots) */
+    .wf-center {
+      position: relative;
+      width: 100%;
+      height: 162px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sprite-img {
+      position: relative;
+      z-index: 1;
+      width: 192px;
+      height: 192px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      object-fit: contain;
+    }
+
+    .sprite-img.bounce {
+      animation: pkBounce 0.55s ease;
+    }
+
+    .sprite-img.chomp {
+      animation: pkChomp 0.48s ease-in-out;
+    }
+
+    @keyframes pkBounce {
+      0%, 100% { transform: translateY(0); }
+      35% { transform: translateY(-7px); }
+      70% { transform: translateY(1px); }
+    }
+
+    @keyframes pkChomp {
+      0%, 100% { transform: scale(1); }
+      25% { transform: scale(1.07, 0.94); }
+      55% { transform: scale(0.97, 1.05); }
+      80% { transform: scale(1.04, 0.97); }
+    }
+
+    /* Side Slots */
+    .side-slot {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 82px;
+      z-index: 5;
+    }
+
+    .side-slot.left {
+      left: 16px;
+      align-items: flex-end;
+    }
+
+    .side-slot.right {
+      right: 16px;
+      align-items: flex-start;
+    }
+
+    .micro-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      border: 1px solid rgba(154, 164, 178, 0.35);
+      background: rgba(13, 16, 21, 0.84);
+      color: #c9d1d9;
+      white-space: nowrap;
+    }
+
+    .pixel-event-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .pixel-item-badge {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
+    }
+
+    /* Top-right status indicators (zZ / ♫) */
+    .status-corner {
+      position: absolute;
+      top: 8px;
+      right: 98px;
+      z-index: 6;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .status-corner.show {
+      opacity: 1;
+    }
+
+    /* Pickup 3-Stage Frame Animation */
+    .pickup-stage {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    .pickup-item-sprite {
+      position: absolute;
+      top: 38px;
+      right: 88px;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: translate(12px, -8px) scale(0.6);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+
+    .pickup-item-sprite img,
+    .pickup-item-sprite svg {
+      width: 34px;
+      height: 34px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      object-fit: contain;
+      filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.85)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9));
+    }
+
+    .pickup-item-sprite.stage-find {
+      opacity: 1;
+      transform: translate(0, 0) scale(1);
+    }
+
+    .pickup-item-sprite.stage-eat {
+      opacity: 0;
+      transform: translate(-34px, 16px) scale(0.35);
+      transition: transform 0.45s ease-in, opacity 0.4s ease-in;
+    }
+
+    .pickup-hearts {
+      position: absolute;
+      top: 18px;
+      right: 102px;
+      display: flex;
+      gap: 4px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.25s ease, transform 0.65s ease-out;
+    }
+
+    .pickup-hearts.show {
+      opacity: 1;
+      transform: translateY(-10px);
+    }
+
+    .pickup-bubble {
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translate(-50%, 6px) scale(0.92);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 10px;
+      background: rgba(18, 24, 32, 0.94);
+      border: 1px solid var(--mint);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .pickup-bubble.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    /* 3. Bottom Gen 3 Battle HUD (Lv + HP + EXP) & Metrics */
+    .wf-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+    }
+
+    .gen3-hud {
+      width: 216px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hud-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-lv-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wf-level {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+    }
+
+    .bb-heal-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--red);
+      display: none;
+    }
+    .bb-heal-tag.show {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .hud-hp-num {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #c9d1d9;
+    }
+
+    .hud-hp-row,
+    .hud-exp-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-tag {
+      width: 30px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: #1c222b;
+      border: 1px solid #353f4d;
+      border-radius: 5px;
+      padding: 2px 0;
+      line-height: 1.15;
+      flex-shrink: 0;
+    }
+    .hud-tag.hp { color: #fb923c; }
+    .hud-tag.exp { color: var(--yellow); }
+
+    .hud-bar-track {
+      position: relative;
+      flex: 1;
+      height: 16px;
+      border-radius: 8px;
+      border: 1.5px solid #525d6d;
+      background: #12171e;
+      padding: 2.5px;
+      display: flex;
+      align-items: center;
+    }
+
+    .hud-hp-fill {
+      height: 100%;
+      width: 78%;
+      border-radius: 5.5px;
+      background: var(--mint);
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .wf-exp-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 5.5px;
+      overflow: hidden;
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(250, 204, 21, 0.32) 0 4px,
+        #12171e 4px 6px
+      );
+    }
+
+    .wf-exp-fill {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      width: 0px;
+      background: var(--sky);
+      border-radius: 5.5px 0 0 5.5px;
+      transition: width 0.15s ease;
+    }
+    .wf-exp-fill.full {
+      border-radius: 5.5px;
+    }
+
+    .wf-metrics {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: #9aa4b2;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .wf-metric-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wf-screen-meta {
+      font-size: 12px;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    /* =========================================================
+       Right Studio Control Panel (Tabbed)
+       ========================================================= */
+    .controls-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .panel-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 11px 12px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+    }
+
+    .panel-tab.active {
+      color: var(--mint);
+      border-bottom-color: var(--mint);
+      background: rgba(62, 224, 176, 0.05);
+    }
+
+    .panel-body {
+      padding: 16px 18px;
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-body.active {
+      display: flex;
+    }
+
+    .ctrl-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .ctrl-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--mint);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .ctrl-row label {
+      color: var(--text-dim);
+      flex-shrink: 0;
+    }
+
+    .ctrl-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--mint);
+    }
+
+    .ctrl-row input[type="text"],
+    .ctrl-row input[type="number"] {
+      background: var(--bg-studio);
+      border: 1px solid #2b3442;
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12.5px;
+    }
+
+    .ctrl-val {
+      width: 46px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      background: var(--bg-studio);
+      border: 1px solid #2b3442;
+      color: #c9d1d9;
+      padding: 5px 9px;
+      border-radius: 7px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .chip-btn:hover {
+      border-color: #4f5d73;
+    }
+
+    .chip-btn.active {
+      background: rgba(62, 224, 176, 0.14);
+      border-color: var(--mint);
+      color: var(--mint);
+      font-weight: 600;
+    }
+
+    .action-btn {
+      background: rgba(62, 224, 176, 0.14);
+      border: 1px solid var(--mint);
+      color: var(--mint);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .action-btn:hover {
+      background: rgba(62, 224, 176, 0.25);
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #c9d1d9;
+      cursor: pointer;
+    }
+
+    .goal-progress-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--sky);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .queue-hint {
+      font-size: 11px;
+      color: var(--yellow);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Studio Header & Quick Mode Toolbar -->
+  <header class="studio-header">
+    <div class="studio-title">
+      <h1>Garmin Venu 2 Plus · 416×416 寶可夢培育屋模擬器</h1>
+      <p>純黑 OLED × Gen 3 戰鬥狀態條 · 對齊 Issue #23 完整規格</p>
+    </div>
+
+    <div class="studio-toolbar">
+      <div class="seg-control" id="modeSwitch" title="螢幕顯示模式">
+        <button class="seg-btn active" data-mode="active">日常模式</button>
+        <button class="seg-btn" data-mode="aod">AOD 全黑休眠</button>
+        <button class="seg-btn" data-mode="qr">匯出 QR 模式</button>
+      </div>
+
+      <div class="seg-control" id="zoomSwitch" title="檢視縮放">
+        <button class="seg-btn active" data-zoom="1">1×</button>
+        <button class="seg-btn" data-zoom="1.25">1.25×</button>
+        <button class="seg-btn" data-zoom="1.5">1.5×</button>
+      </div>
+
+      <label class="toggle-label">
+        <input type="checkbox" id="chkBezel" checked /> 錶框
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="chkGuides" /> 輔助線
+      </label>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <!-- Left: 416x416 Watch Preview -->
+    <section class="watch-stage">
+      <div class="watch-zoom-wrap" id="zoomWrap">
+        <div class="watch-bezel" id="watchBezel">
+          <div class="watch-btn top"></div>
+          <div class="watch-btn mid"></div>
+          <div class="watch-btn bot"></div>
+
+          <div class="watch-screen" id="watchScreen">
+            <!-- Active Watch Face -->
+            <div class="wf-root">
+              <!-- 1. Top Status & Digital Clock -->
+              <div class="wf-top">
+                <div class="wf-status-line">
+                  <span id="viewDate">12/09</span>
+                  <span class="wf-status-dot">•</span>
+                  <span class="wf-batt-icon" title="Watch Battery">
+                    <svg width="27" height="14" viewBox="0 0 27 14" fill="none">
+                      <rect id="battFrame" x="1" y="2" width="22" height="10" rx="2" stroke="#9aa4b2" stroke-width="1.4" />
+                      <rect id="battNub" x="24" y="4.5" width="2" height="5" rx="0.8" fill="#9aa4b2" />
+                      <rect class="batt-seg" x="3.5" y="4" width="2.6" height="6" rx="0.5" fill="#d0d7de" />
+                      <rect class="batt-seg" x="7" y="4" width="2.6" height="6" rx="0.5" fill="#d0d7de" />
+                      <rect class="batt-seg" x="10.5" y="4" width="2.6" height="6" rx="0.5" fill="#d0d7de" />
+                      <rect class="batt-seg" x="14" y="4" width="2.6" height="6" rx="0.5" fill="#d0d7de" />
+                      <rect class="batt-seg" x="17.5" y="4" width="2.6" height="6" rx="0.5" fill="#d0d7de" />
+                    </svg>
+                  </span>
+                </div>
+                <div class="wf-clock" id="viewTime">17:08</div>
+              </div>
+
+              <!-- 2. Center Hero -->
+              <div class="wf-center">
+                <!-- Left Side EV Micro-Badges -->
+                <div class="side-slot left" id="evSlot"></div>
+
+                <!-- 192x192 Pokemon Sprite -->
+                <img
+                  id="spriteImg"
+                  class="sprite-img"
+                  src="../public/images/pmIcon/25.png"
+                  alt="Pokemon Sprite"
+                />
+
+                <!-- Right Side Pure Pixel Item Icons -->
+                <div class="side-slot right">
+                  <div class="pixel-event-stack">
+                    <div class="pixel-item-badge" id="badgeEvolve" title="可進化">
+                      <svg id="evoSparkleSvg" width="42" height="42" viewBox="0 0 28 28" shape-rendering="crispEdges"></svg>
+                    </div>
+                    <div class="pixel-item-badge" id="badgeMove" title="可學新招式">
+                      <svg id="tmDiscSvg" width="44" height="44" viewBox="0 0 28 28" shape-rendering="crispEdges"></svg>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Top-right Low Energy zZ & High Energy ♫ -->
+                <div class="status-corner" id="restZzz" aria-label="Low Energy">
+                  <svg width="28" height="25" viewBox="0 0 18 16" fill="#ff6b35" shape-rendering="crispEdges">
+                    <rect x="1" y="9" width="6" height="2" />
+                    <rect x="4" y="11" width="2" height="1" />
+                    <rect x="3" y="12" width="2" height="1" />
+                    <rect x="2" y="13" width="2" height="1" />
+                    <rect x="1" y="14" width="6" height="2" />
+                    <rect x="9" y="1" width="8" height="2" />
+                    <rect x="14" y="3" width="2" height="1" />
+                    <rect x="13" y="4" width="2" height="1" />
+                    <rect x="12" y="5" width="2" height="1" />
+                    <rect x="11" y="6" width="2" height="1" />
+                    <rect x="10" y="7" width="2" height="1" />
+                    <rect x="9" y="8" width="8" height="2" />
+                  </svg>
+                </div>
+
+                <div class="status-corner" id="moodNote" aria-label="High Energy">
+                  <svg width="28" height="25" viewBox="0 0 18 16" fill="#3ee0b0" shape-rendering="crispEdges">
+                    <rect x="9" y="1" width="7" height="2" />
+                    <rect x="5" y="3" width="6" height="2" />
+                    <rect x="5" y="5" width="2" height="6" />
+                    <rect x="14" y="3" width="2" height="6" />
+                    <rect x="2" y="9" width="4" height="1" />
+                    <rect x="1" y="10" width="6" height="3" />
+                    <rect x="2" y="13" width="4" height="1" />
+                    <rect x="11" y="7" width="4" height="1" />
+                    <rect x="10" y="8" width="6" height="3" />
+                    <rect x="11" y="11" width="4" height="1" />
+                  </svg>
+                </div>
+
+                <!-- Pickup 3-Stage Frame Animation -->
+                <div class="pickup-stage">
+                  <div class="pickup-item-sprite" id="pickupItemWrap">
+                    <img id="pickupItemImg" alt="Pickup Item" />
+                  </div>
+                  <div class="pickup-hearts" id="pickupHearts">
+                    <svg width="14" height="13" viewBox="0 0 7 6" fill="#ff453a" shape-rendering="crispEdges">
+                      <rect x="1" y="0" width="2" height="1" /><rect x="4" y="0" width="2" height="1" />
+                      <rect x="0" y="1" width="7" height="2" />
+                      <rect x="1" y="3" width="5" height="1" />
+                      <rect x="2" y="4" width="3" height="1" />
+                      <rect x="3" y="5" width="1" height="1" />
+                    </svg>
+                    <svg width="11" height="10" viewBox="0 0 7 6" fill="#ff6b8b" shape-rendering="crispEdges" style="margin-top: 4px;">
+                      <rect x="1" y="0" width="2" height="1" /><rect x="4" y="0" width="2" height="1" />
+                      <rect x="0" y="1" width="7" height="2" />
+                      <rect x="1" y="3" width="5" height="1" />
+                      <rect x="2" y="4" width="3" height="1" />
+                      <rect x="3" y="5" width="1" height="1" />
+                    </svg>
+                  </div>
+                  <div class="pickup-bubble" id="pickupBubble">
+                    <span id="pickupText">撿到 橙橙果!</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Bottom Gen 3 Battle HUD & Metrics -->
+              <div class="wf-bottom">
+                <div class="gen3-hud">
+                  <div class="hud-top-row">
+                    <div class="hud-lv-wrap">
+                      <span class="wf-level" id="viewLevel">Lv.16</span>
+                      <span class="bb-heal-tag" id="bbHealTag">+♥</span>
+                    </div>
+                    <span class="hud-hp-num" id="viewHpNum">78 / 100</span>
+                  </div>
+                  <div class="hud-hp-row">
+                    <span class="hud-tag hp">HP</span>
+                    <div class="hud-bar-track">
+                      <div class="hud-hp-fill" id="viewHpFill"></div>
+                    </div>
+                  </div>
+                  <div class="hud-exp-row">
+                    <span class="hud-tag exp">EXP</span>
+                    <div class="hud-bar-track">
+                      <div class="wf-exp-inner">
+                        <div class="wf-exp-fill" id="viewExpFill"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="wf-metrics">
+                  <span class="wf-metric-item">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#3ee0b0" aria-label="Steps">
+                      <path d="M5.4 13.8C5.2 10.8 6.8 9.2 8.4 9.2C10 9.2 10.6 11.2 10.1 13.8C9.9 14.8 5.6 14.8 5.4 13.8Z" />
+                      <path d="M6 16.6C6 15.9 9.8 15.9 9.8 16.6C9.8 18.4 9 19.8 7.9 19.8C6.8 19.8 6 18.4 6 16.6Z" />
+                      <path d="M13.6 9.6C13.4 6.6 15 5 16.6 5C18.2 5 18.8 7 18.3 9.6C18.1 10.6 13.8 10.6 13.6 9.6Z" />
+                      <path d="M14.2 12.4C14.2 11.7 18 11.7 18 12.4C18 14.2 17.2 15.6 16.1 15.6C15 15.6 14.2 14.2 14.2 12.4Z" />
+                    </svg>
+                    <span id="viewSteps">6,420</span>
+                  </span>
+                  <span class="wf-status-dot">•</span>
+                  <span class="wf-metric-item">
+                    <svg width="16" height="15" viewBox="0 0 14 13" fill="#ff453a" aria-label="Heart Rate">
+                      <path d="M7 12.2C7 12.2 1 8.4 1 4.1C1 2.2 2.4 0.8 4.2 0.8C5.4 0.8 6.4 1.5 7 2.4C7.6 1.5 8.6 0.8 9.8 0.8C11.6 0.8 13 2.2 13 4.1C13 8.4 7 12.2 7 12.2Z" />
+                    </svg>
+                    <span id="viewHr">72</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Export QR Mode Overlay (108-char Base64) -->
+            <div class="qr-overlay">
+              <div class="qr-label">匯出 .pk3 至 /pocket</div>
+              <svg id="mockQrSvg" width="210" height="210" viewBox="0 0 29 29" shape-rendering="crispEdges"></svg>
+              <div class="qr-sub">108 chars Base64 · Day Care</div>
+            </div>
+
+            <!-- Optional Layout Guides -->
+            <div class="guide-overlay" id="guideOverlay">
+              <div class="guide-cross-h"></div>
+              <div class="guide-cross-v"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wf-screen-meta">
+        畫布尺寸：416 × 416 px (AMOLED 圓形) · 精靈：192 × 192 (pmIcon)
+      </div>
+    </section>
+
+    <!-- Right: Tabbed Studio Controls -->
+    <aside class="controls-panel">
+      <div class="panel-tabs">
+        <button class="panel-tab active" data-tab="stats">寶可夢與數值</button>
+        <button class="panel-tab" data-tab="events">EV 微標與拾荒</button>
+      </div>
+
+      <!-- Tab 1: Pokemon & Core Metrics -->
+      <div class="panel-body active" id="tab-stats">
+        <div class="ctrl-card">
+          <div class="ctrl-title">寶可夢本尊 (public/images/pmIcon)</div>
+          <div class="chip-group" id="speciesChips">
+            <button class="chip-btn active" data-id="25">#25 皮卡丘</button>
+            <button class="chip-btn" data-id="6">#6 噴火龍</button>
+            <button class="chip-btn" data-id="1">#1 妙蛙種子</button>
+            <button class="chip-btn" data-id="7">#7 傑尼龜</button>
+            <button class="chip-btn" data-id="94">#94 耿鬼</button>
+            <button class="chip-btn" data-id="133">#133 伊布</button>
+            <button class="chip-btn" data-id="384">#384 烈空坐</button>
+          </div>
+          <div class="ctrl-row">
+            <label>全國圖鑑 (1–386)</label>
+            <input type="number" id="inpDexId" value="25" min="1" max="386" style="width: 76px;" />
+            <label class="toggle-label">
+              <input type="checkbox" id="chkShiny" /> 色違 (s.png)
+            </label>
+          </div>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-title">頂部狀態與時鐘</div>
+          <div class="ctrl-row">
+            <label>日期</label>
+            <input type="text" id="inpDate" value="12/09" style="width: 88px;" />
+            <label>時間</label>
+            <input type="text" id="inpTime" value="17:08" style="width: 74px;" />
+          </div>
+          <div class="ctrl-row">
+            <label>手錶電量</label>
+            <input type="range" id="rngBatt" min="0" max="100" value="86" />
+            <span class="ctrl-val" id="valBatt">86%</span>
+          </div>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-title">Gen 3 戰鬥條（HP = 身體能量 / EXP）</div>
+          <div class="ctrl-row">
+            <label>身體能量</label>
+            <input type="range" id="rngBb" min="0" max="100" value="78" />
+            <span class="ctrl-val" id="valBb">78</span>
+          </div>
+          <div class="chip-group" id="bbPresets">
+            <button class="chip-btn" data-bb="90">滿血 90 (♫)</button>
+            <button class="chip-btn" data-bb="40">黃血 40</button>
+            <button class="chip-btn" data-bb="15">紅血 15 (zZ)</button>
+          </div>
+          <div class="ctrl-row">
+            <label class="toggle-label">
+              <input type="checkbox" id="chkBbHealing" />
+              能量回升中（+♥ 靜態提示）
+            </label>
+          </div>
+          <div class="ctrl-row">
+            <label>等級</label>
+            <input type="range" id="rngLevel" min="1" max="100" value="16" />
+            <span class="ctrl-val" id="valLevel">Lv.16</span>
+          </div>
+          <div class="ctrl-row">
+            <label>EXP 條</label>
+            <input type="range" id="rngExp" min="0" max="100" value="48" />
+            <span class="ctrl-val" id="valExp">48%</span>
+          </div>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-title">
+            <span>底部步數與心率</span>
+            <span class="goal-progress-pill" id="goalPctBadge">80% 目標</span>
+          </div>
+          <div class="ctrl-row">
+            <label>步數</label>
+            <input type="number" id="inpSteps" value="6420" step="100" min="0" max="99999" style="width: 88px;" />
+            <label>目標</label>
+            <input type="number" id="inpStepGoal" value="8000" step="500" min="1000" max="50000" style="width: 88px;" />
+          </div>
+          <div class="ctrl-row">
+            <label>即時心率 (bpm)</label>
+            <input type="number" id="inpHr" value="72" min="35" max="210" style="width: 80px;" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: EVs, Milestone Icons & Pickup Animation -->
+      <div class="panel-body" id="tab-events">
+        <div class="ctrl-card">
+          <div class="ctrl-title">
+            <span>左側當日 EV 增益（可複選）</span>
+            <button class="chip-btn" id="btnClearEv" style="padding: 2px 8px; font-size: 11px;">清除</button>
+          </div>
+          <div class="chip-group" id="evChips">
+            <button class="chip-btn" data-ev="+6 HP">+6 HP</button>
+            <button class="chip-btn active" data-ev="+2 ATK">+2 ATK</button>
+            <button class="chip-btn" data-ev="+2 DEF">+2 DEF</button>
+            <button class="chip-btn" data-ev="+2 SPA">+2 SPA</button>
+            <button class="chip-btn" data-ev="+2 SPD">+2 SPD</button>
+            <button class="chip-btn active" data-ev="+4 SPE">+4 SPE</button>
+          </div>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-title">右側純像素提醒圖示（28×28 細緻網格）</div>
+          <div class="ctrl-row">
+            <label class="toggle-label">
+              <input type="checkbox" id="chkEvolve" />
+              ✦ 進化閃耀光芒
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="chkMove" />
+              💿 TM 光碟（新招式）
+            </label>
+          </div>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-title">三階段拾荒與醒屏動畫（onExitSleep）</div>
+          <div class="chip-group">
+            <button class="action-btn" id="btnBerry">80% 拾荒 (樹果)</button>
+            <button class="action-btn" id="btnVitamin">100% 拾荒 (營養劑)</button>
+            <button class="action-btn" id="btnCandy">120% 拾荒 (神奇糖果)</button>
+            <button class="action-btn" id="btnWake">模擬抬手醒屏</button>
+          </div>
+          <div class="queue-hint" id="pickupQueueHint">
+            已暫存拾荒事件（AOD 休眠中），切回「日常模式」或按「模擬抬手醒屏」播放動畫！
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // =========================================================
+    // State
+    // =========================================================
+    const state = {
+      mode: "active", // "active" | "aod" | "qr"
+      dexId: 25,
+      shiny: false,
+      date: "12/09",
+      time: "17:08",
+      batt: 86,
+      bb: 78,
+      bbHealing: false,
+      level: 16,
+      exp: 48,
+      steps: 6420,
+      stepGoal: 8000,
+      hr: 72,
+      evBadges: ["+2 ATK", "+4 SPE"],
+      evolve: false,
+      newMove: false,
+    };
+
+    // DOM References
+    const watchScreen = document.getElementById("watchScreen");
+    const spriteImg = document.getElementById("spriteImg");
+    const inpDexId = document.getElementById("inpDexId");
+    const bbHealTag = document.getElementById("bbHealTag");
+    const restZzz = document.getElementById("restZzz");
+    const moodNote = document.getElementById("moodNote");
+    const pickupBubble = document.getElementById("pickupBubble");
+    const pickupText = document.getElementById("pickupText");
+    const pickupItemWrap = document.getElementById("pickupItemWrap");
+    const pickupItemImg = document.getElementById("pickupItemImg");
+    const pickupHearts = document.getElementById("pickupHearts");
+    const pickupQueueHint = document.getElementById("pickupQueueHint");
+
+    let pickupTimers = [];
+    let pendingPickupType = null;
+    let isPickupPlaying = false;
+
+    // =========================================================
+    // Pixel Art Renderers (One-time Init)
+    // =========================================================
+    function drawPixelGrid(svgId, grid, pal) {
+      const svg = document.getElementById(svgId);
+      if (!svg || svg.childElementCount > 0) return;
+      grid.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+          const c = pal[row[x]];
+          if (!c) continue;
+          const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          r.setAttribute("x", x);
+          r.setAttribute("y", y);
+          r.setAttribute("width", "1");
+          r.setAttribute("height", "1");
+          r.setAttribute("fill", c);
+          svg.appendChild(r);
+        }
+      });
+    }
+
+    function initStaticPixelAssets() {
+      drawPixelGrid("evoSparkleSvg", [
+        "............................",
+        "......................G.....",
+        "......................G.....",
+        "............M.........G.....",
+        "............M........GWG....",
+        "............M.......GGWGG...",
+        "............M....GGGWWWWWGGG",
+        "............M.......GGWGG...",
+        "...........MMM.......GWG....",
+        "..........MMWMM.......G.....",
+        "..........MMWMM.......G.....",
+        ".........MMMWMMM......G.....",
+        ".......MMMMWWWMMMM..........",
+        "......MMMMWWWWWMMMM.........",
+        ".MMMMMMWWWWWWWWWWWMMMMMM....",
+        "......MMMMWWWWWMMMM.........",
+        ".......MMMMWWWMMMM..........",
+        ".........MMMWMMM............",
+        "..........MMWMM.............",
+        ".....G....MMWMM.............",
+        ".....G.....MMM..............",
+        "....GWG.....M...............",
+        "..GGWWWGG...M...............",
+        "....GWG.....M...............",
+        ".....G......M...............",
+        ".....G......M...............",
+        "............................",
+        "............................",
+      ], { M: "#3ee0b0", G: "#facc15", W: "#ffffff" });
+
+      drawPixelGrid("tmDiscSvg", [
+        "............................",
+        "............................",
+        "..............WWWWWW........",
+        "............WWKKKKKKWW......",
+        "..........WWKKLLLLBBKKW.....",
+        ".........WKKLLLLLBBSSSKW....",
+        "........WKLLLLLLBBSSSSSKW...",
+        ".......WKLLLLLLBBSSSSSSKW...",
+        "......WKLLLLLLBBSSSSSSSBKW..",
+        ".....WKLLLLLLBBSSSSSSSBBKW..",
+        "....WKLLLLLLRRRRSSSSSBBBKW..",
+        "....WKLLLLLRRRkkRSSSBBBDKW..",
+        "...WKLLLLLRRkkHHkRSBBBDDKW..",
+        "...WKLLLLBRRkHHHkRBBBDDDKW..",
+        "..WKLLLLBBRkHHHkRRBBDDDKW...",
+        "..WKLLLBBSRkHHkkRRBDDDDKW...",
+        "..WKLLBBSSSRkkRRRBDDDDKW....",
+        "..WKLBBSSSSSRRRRBDDDDDKW....",
+        "..WKBBSSSSSSSBBBDDDDDKW.....",
+        "..WKBSSSSSSSBBBDDDDDKW......",
+        "...WKSSSSSSBBBDDDDDKW.......",
+        "...WKSSSSSBBBDDDDDKW........",
+        "....WKSSSBBBDDDDKKW.........",
+        ".....WKKBBBDDDKKWW..........",
+        "......WWKKKKKKWW............",
+        "........WWWWWW..............",
+        "............................",
+        "............................",
+      ], {
+        W: "#ffffff", K: "#1e242b", k: "#1e242b", H: "#ffffff",
+        S: "#ffffff", L: "#99f6e4", R: "#2dd4bf", B: "#5eead4", D: "#0d9488",
+      });
+
+      // Deterministic 29x29 mock QR Code for Export Mode preview
+      const qrSvg = document.getElementById("mockQrSvg");
+      if (qrSvg && qrSvg.childElementCount === 0) {
+        const size = 29;
+        const isFinder = (x, y, fx, fy) => {
+          const dx = x - fx, dy = y - fy;
+          if (dx < 0 || dx > 6 || dy < 0 || dy > 6) return null;
+          if (dx === 0 || dx === 6 || dy === 0 || dy === 6) return true;
+          if (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4) return true;
+          return false;
+        };
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const f1 = isFinder(x, y, 0, 0);
+            const f2 = isFinder(x, y, size - 7, 0);
+            const f3 = isFinder(x, y, 0, size - 7);
+            let dark = false;
+            if (f1 !== null) dark = f1;
+            else if (f2 !== null) dark = f2;
+            else if (f3 !== null) dark = f3;
+            else if ((x < 8 && y === 7) || (y < 8 && x === 7) || (x >= size - 8 && y === 7) || (y < 8 && x === size - 8) || (x < 8 && y === size - 8) || (y >= size - 8 && x === 7)) dark = false;
+            else dark = ((x * 37 + y * 53 + x * y * 11) % 7) < 3;
+            if (dark) {
+              const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+              r.setAttribute("x", x);
+              r.setAttribute("y", y);
+              r.setAttribute("width", "1");
+              r.setAttribute("height", "1");
+              r.setAttribute("fill", "#000000");
+              qrSvg.appendChild(r);
+            }
+          }
+        }
+      }
+    }
+
+    // =========================================================
+    // Watch Face Renderers
+    // =========================================================
+    function renderSprite() {
+      const id = Math.max(1, Math.min(386, Number(state.dexId) || 25));
+      const normalSrc = `../public/images/pmIcon/${id}.png`;
+      const targetSrc = state.shiny ? `../public/images/pmIcon/${id}s.png` : normalSrc;
+      spriteImg.onerror = () => {
+        if (spriteImg.src !== normalSrc) spriteImg.src = normalSrc;
+      };
+      spriteImg.src = targetSrc;
+    }
+
+    function renderBattery(pct) {
+      const clamped = Math.max(0, Math.min(100, pct));
+      const bars = clamped === 0 ? 0 : Math.ceil(clamped / 20);
+      const isLow = clamped < 20;
+      const frameColor = isLow ? "#ff453a" : "#9aa4b2";
+      const barColor = isLow ? "#ff453a" : "#d0d7de";
+
+      document.getElementById("battFrame").setAttribute("stroke", frameColor);
+      document.getElementById("battNub").setAttribute("fill", frameColor);
+      document.querySelectorAll(".batt-seg").forEach((seg, idx) => {
+        seg.setAttribute("fill", idx < bars ? barColor : "transparent");
+      });
+    }
+
+    function renderStatusCorners() {
+      const bb = Math.max(0, Math.min(100, state.bb));
+      const active = state.mode === "active" && !isPickupPlaying;
+      restZzz.classList.toggle("show", active && bb <= 20);
+      moodNote.classList.toggle("show", active && bb >= 85);
+    }
+
+    function renderWatch() {
+      watchScreen.classList.toggle("mode-aod", state.mode === "aod");
+      watchScreen.classList.toggle("mode-qr", state.mode === "qr");
+
+      // Top
+      document.getElementById("viewDate").textContent = state.date;
+      renderBattery(state.batt);
+      document.getElementById("viewTime").textContent = state.time;
+
+      // Body Battery (HP bar)
+      const clampedBb = Math.max(0, Math.min(100, state.bb));
+      const isLow = clampedBb <= 20;
+      const isMid = clampedBb > 20 && clampedBb <= 50;
+      const accent = isLow ? "#ff453a" : isMid ? "#facc15" : "#3ee0b0";
+
+      document.getElementById("viewHpNum").textContent = `${clampedBb} / 100`;
+      const hpFill = document.getElementById("viewHpFill");
+      hpFill.style.width = `${clampedBb}%`;
+      hpFill.style.backgroundColor = accent;
+      bbHealTag.classList.toggle("show", state.bbHealing && state.mode === "active");
+
+      renderStatusCorners();
+
+      // Side EV Badges
+      const evSlot = document.getElementById("evSlot");
+      evSlot.innerHTML = "";
+      if (state.mode === "active" && state.evBadges.length > 0) {
+        state.evBadges.forEach((evText) => {
+          const el = document.createElement("div");
+          el.className = "micro-badge";
+          el.textContent = evText;
+          evSlot.appendChild(el);
+        });
+      }
+
+      // Side Pixel Event Icons
+      const isActive = state.mode === "active";
+      document.getElementById("badgeEvolve").style.display = state.evolve && isActive ? "inline-flex" : "none";
+      document.getElementById("badgeMove").style.display = state.newMove && isActive ? "inline-flex" : "none";
+
+      // Level & EXP (snapped to 29 yellow ticks in 172px)
+      document.getElementById("viewLevel").textContent = `Lv.${state.level}`;
+      const expFill = document.getElementById("viewExpFill");
+      const totalCells = 29;
+      const filledCells = state.exp <= 0 ? 0 : Math.min(totalCells, Math.round((state.exp / 100) * totalCells));
+      const expPx = filledCells === 0 ? 0 : filledCells === totalCells ? 172 : filledCells * 6 - 2;
+      expFill.style.width = `${expPx}px`;
+      expFill.classList.toggle("full", filledCells === totalCells);
+
+      // Bottom Metrics & Step Goal Badge
+      const steps = Math.max(0, Number(state.steps) || 0);
+      const goal = Math.max(1000, Number(state.stepGoal) || 10000);
+      const pct = Math.round((steps / goal) * 100);
+      document.getElementById("viewSteps").textContent = steps.toLocaleString("en-US");
+      document.getElementById("viewHr").textContent = state.hr;
+      document.getElementById("goalPctBadge").textContent = `${pct}% 目標`;
+
+      renderSprite();
+    }
+
+    // =========================================================
+    // 3-Stage Pickup Animation (撿到道具 → 吃掉 → 冒出愛心／數值 +)
+    // =========================================================
+    const PICKUP_PRESETS = {
+      berry: [
+        { findText: "撿到 橙橙果!", gainText: "+5 親密 · +150 EXP", imgSrc: "../public/images/gen3Item/139.png" },
+        { findText: "撿到 文柚果!", gainText: "+8 親密 · +350 EXP", imgSrc: "../public/images/gen3Item/142.png" },
+      ],
+      vitamin: [
+        { findText: "撿到 HP增強劑!", gainText: "+10 HP ↑", imgSrc: "../public/images/gen3Item/63.png" },
+        { findText: "撿到 攻擊增強劑!", gainText: "+10 ATK ↑", imgSrc: "../public/images/gen3Item/64.png" },
+        { findText: "撿到 防禦增強劑!", gainText: "+10 DEF ↑", imgSrc: "../public/images/gen3Item/65.png" },
+        { findText: "撿到 速度增強劑!", gainText: "+10 SPE ↑", imgSrc: "../public/images/gen3Item/66.png" },
+        { findText: "撿到 特攻增強劑!", gainText: "+10 SPA ↑", imgSrc: "../public/images/gen3Item/67.png" },
+        { findText: "撿到 特防增強劑!", gainText: "+10 SPD ↑", imgSrc: "../public/images/gen3Item/70.png" },
+      ],
+      candy: [
+        { findText: "撿到 神奇糖果!", gainText: "Lv.UP! +EXP", imgSrc: "../public/images/gen3Item/68.png" },
+      ],
+    };
+    const pickupCycleIdx = { berry: 0, vitamin: 0, candy: 0 };
+
+    function clearPickupTimers() {
+      pickupTimers.forEach((t) => clearTimeout(t));
+      pickupTimers = [];
+    }
+
+    function playPickupSequence(type) {
+      const list = PICKUP_PRESETS[type];
+      if (!list || list.length === 0) return;
+      const idx = pickupCycleIdx[type] % list.length;
+      pickupCycleIdx[type] = idx + 1;
+      const preset = list[idx];
+      clearPickupTimers();
+      pendingPickupType = null;
+      pickupQueueHint.style.display = "none";
+      isPickupPlaying = true;
+      renderStatusCorners();
+
+      pickupItemImg.src = preset.imgSrc;
+
+      pickupItemWrap.classList.remove("stage-find", "stage-eat");
+      pickupHearts.classList.remove("show");
+      pickupBubble.classList.remove("show");
+      spriteImg.classList.remove("bounce", "chomp");
+      void pickupItemWrap.offsetWidth;
+
+      // Stage 1 (0ms): 撿到道具
+      pickupText.textContent = preset.findText;
+      pickupItemWrap.classList.add("stage-find");
+      pickupBubble.classList.add("show");
+
+      // Stage 2 (850ms): 吃掉
+      pickupTimers.push(setTimeout(() => {
+        pickupText.textContent = "吃掉了！";
+        pickupItemWrap.classList.remove("stage-find");
+        pickupItemWrap.classList.add("stage-eat");
+        spriteImg.classList.remove("chomp");
+        void spriteImg.offsetWidth;
+        spriteImg.classList.add("chomp");
+      }, 850));
+
+      // Stage 3 (1450ms): 冒出愛心／數值 +
+      pickupTimers.push(setTimeout(() => {
+        pickupText.textContent = preset.gainText;
+        pickupHearts.classList.add("show");
+        spriteImg.classList.remove("chomp", "bounce");
+        void spriteImg.offsetWidth;
+        spriteImg.classList.add("bounce");
+      }, 1450));
+
+      // End (3000ms)
+      pickupTimers.push(setTimeout(() => {
+        pickupBubble.classList.remove("show");
+        pickupHearts.classList.remove("show");
+        pickupItemWrap.classList.remove("stage-eat");
+        isPickupPlaying = false;
+        renderStatusCorners();
+      }, 3000));
+    }
+
+    function triggerPickup(type) {
+      if (state.mode !== "active") {
+        pendingPickupType = type;
+        pickupQueueHint.style.display = "block";
+        return;
+      }
+      playPickupSequence(type);
+    }
+
+    // =========================================================
+    // Event Bindings
+    // =========================================================
+    // Tabs
+    document.querySelectorAll(".panel-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".panel-tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".panel-body").forEach((b) => b.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById(`tab-${tab.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    // Screen Mode Switch
+    function setMode(mode) {
+      state.mode = mode;
+      document.querySelectorAll("#modeSwitch .seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.mode === mode);
+      });
+      renderWatch();
+      if (mode === "active" && pendingPickupType) {
+        playPickupSequence(pendingPickupType);
+      }
+    }
+
+    document.querySelectorAll("#modeSwitch .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setMode(btn.dataset.mode));
+    });
+
+    // Zoom & View Guides
+    document.querySelectorAll("#zoomSwitch .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#zoomSwitch .seg-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const z = Number(btn.dataset.zoom);
+        const wrap = document.getElementById("zoomWrap");
+        wrap.style.transform = `scale(${z})`;
+        wrap.style.marginBottom = z > 1 ? `${(z - 1) * 468}px` : "0px";
+      });
+    });
+
+    document.getElementById("chkBezel").addEventListener("change", (e) => {
+      document.getElementById("watchBezel").classList.toggle("no-bezel", !e.target.checked);
+    });
+
+    document.getElementById("chkGuides").addEventListener("change", (e) => {
+      document.getElementById("guideOverlay").classList.toggle("visible", e.target.checked);
+    });
+
+    // Species & Shiny
+    document.querySelectorAll("#speciesChips .chip-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#speciesChips .chip-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.dexId = Number(btn.dataset.id);
+        inpDexId.value = state.dexId;
+        renderWatch();
+      });
+    });
+
+    inpDexId.addEventListener("input", (e) => {
+      const val = Number(e.target.value);
+      if (!val || val < 1 || val > 386) return;
+      state.dexId = val;
+      document.querySelectorAll("#speciesChips .chip-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.id) === val);
+      });
+      renderWatch();
+    });
+
+    document.getElementById("chkShiny").addEventListener("change", (e) => {
+      state.shiny = e.target.checked;
+      renderWatch();
+    });
+
+    // Top Status & Clock
+    document.getElementById("inpDate").addEventListener("input", (e) => {
+      state.date = e.target.value;
+      renderWatch();
+    });
+
+    document.getElementById("inpTime").addEventListener("input", (e) => {
+      state.time = e.target.value;
+      renderWatch();
+    });
+
+    document.getElementById("rngBatt").addEventListener("input", (e) => {
+      state.batt = Number(e.target.value);
+      document.getElementById("valBatt").textContent = `${state.batt}%`;
+      renderWatch();
+    });
+
+    // Body Battery, Level & EXP
+    document.getElementById("rngBb").addEventListener("input", (e) => {
+      state.bb = Number(e.target.value);
+      document.getElementById("valBb").textContent = state.bb;
+      renderWatch();
+    });
+
+    document.querySelectorAll("#bbPresets .chip-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.bb = Number(btn.dataset.bb);
+        document.getElementById("rngBb").value = state.bb;
+        document.getElementById("valBb").textContent = state.bb;
+        renderWatch();
+        if (state.bb >= 85 && state.mode === "active") {
+          spriteImg.classList.remove("bounce");
+          void spriteImg.offsetWidth;
+          spriteImg.classList.add("bounce");
+        }
+      });
+    });
+
+    document.getElementById("chkBbHealing").addEventListener("change", (e) => {
+      state.bbHealing = e.target.checked;
+      renderWatch();
+    });
+
+    document.getElementById("rngLevel").addEventListener("input", (e) => {
+      state.level = Number(e.target.value);
+      document.getElementById("valLevel").textContent = `Lv.${state.level}`;
+      renderWatch();
+    });
+
+    document.getElementById("rngExp").addEventListener("input", (e) => {
+      state.exp = Number(e.target.value);
+      document.getElementById("valExp").textContent = `${state.exp}%`;
+      renderWatch();
+    });
+
+    // Steps, Goal & HR
+    document.getElementById("inpSteps").addEventListener("input", (e) => {
+      state.steps = Number(e.target.value);
+      renderWatch();
+    });
+
+    document.getElementById("inpStepGoal").addEventListener("input", (e) => {
+      state.stepGoal = Number(e.target.value);
+      renderWatch();
+    });
+
+    document.getElementById("inpHr").addEventListener("input", (e) => {
+      state.hr = Number(e.target.value);
+      renderWatch();
+    });
+
+    // EVs & Event Icons
+    document.querySelectorAll("#evChips .chip-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ev = btn.dataset.ev;
+        const idx = state.evBadges.indexOf(ev);
+        if (idx >= 0) {
+          state.evBadges.splice(idx, 1);
+          btn.classList.remove("active");
+        } else {
+          state.evBadges.push(ev);
+          btn.classList.add("active");
+        }
+        renderWatch();
+      });
+    });
+
+    document.getElementById("btnClearEv").addEventListener("click", () => {
+      state.evBadges = [];
+      document.querySelectorAll("#evChips .chip-btn").forEach((b) => b.classList.remove("active"));
+      renderWatch();
+    });
+
+    document.getElementById("chkEvolve").addEventListener("change", (e) => {
+      state.evolve = e.target.checked;
+      renderWatch();
+    });
+
+    document.getElementById("chkMove").addEventListener("change", (e) => {
+      state.newMove = e.target.checked;
+      renderWatch();
+    });
+
+    // Pickup & Wake Triggers
+    document.getElementById("btnBerry").addEventListener("click", () => triggerPickup("berry"));
+    document.getElementById("btnVitamin").addEventListener("click", () => triggerPickup("vitamin"));
+    document.getElementById("btnCandy").addEventListener("click", () => triggerPickup("candy"));
+
+    document.getElementById("btnWake").addEventListener("click", () => {
+      if (state.mode !== "active") {
+        setMode("active");
+        return;
+      }
+      if (pendingPickupType) {
+        playPickupSequence(pendingPickupType);
+        return;
+      }
+      spriteImg.classList.remove("bounce");
+      void spriteImg.offsetWidth;
+      spriteImg.classList.add("bounce");
+    });
+
+    // Initialize
+    initStaticPixelAssets();
+    renderWatch();
+  </script>
+</body>
+</html>
