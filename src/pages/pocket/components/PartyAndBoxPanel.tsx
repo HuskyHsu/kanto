@@ -16,6 +16,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Watch,
 } from 'lucide-react';
 import { GenderSymbol } from './GenderSymbol';
 import type { TradeControls } from './TradeCenterView';
@@ -38,6 +39,7 @@ interface PartyAndBoxPanelProps {
   onRemoveBoxEntry: (id: string) => void;
   onExportBackup: () => void;
   onImportBackup: (file: File) => void;
+  onOpenWatchSync?: () => void;
 }
 
 const PRESET_GROUPS: { key: string; label: string; categories: PresetCategory[] }[] = [
@@ -105,6 +107,7 @@ export function PartyAndBoxPanel({
   onRemoveBoxEntry,
   onExportBackup,
   onImportBackup,
+  onOpenWatchSync,
 }: PartyAndBoxPanelProps) {
   const { displayLanguage } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -266,6 +269,20 @@ export function PartyAndBoxPanel({
             <Box className='h-3.5 w-3.5' />
             電腦箱 ({parsedBox.length})
           </button>
+
+          {onOpenWatchSync && (
+            <button
+              type='button'
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenWatchSync();
+              }}
+              className='inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100'
+            >
+              <Watch className='h-3.5 w-3.5' />
+              手錶培育
+            </button>
+          )}
         </div>
       </div>
 

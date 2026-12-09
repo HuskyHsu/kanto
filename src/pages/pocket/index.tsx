@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PartyAndBoxPanel } from './components/PartyAndBoxPanel';
 import { Pk3EditorModal } from './components/Pk3EditorModal';
 import { TradeCenterView, type TradeControls } from './components/TradeCenterView';
+import { WatchSyncModal, type WatchSyncCandidate } from './components/WatchSyncModal';
 import { WirelessAdapterPanel } from './components/WirelessAdapterPanel';
 
 function compactPartySlots(party: (string | null)[]): (string | null)[] {
@@ -41,6 +42,7 @@ export default function Pk3EditorPage() {
   const [workspace, setWorkspace] = useState<Pk3WorkspaceStorage>(() => loadWorkspaceStorage());
   const [selectedLocation, setSelectedLocation] = useState<SelectedLocation>(null);
   const [tradeControls, setTradeControls] = useState<TradeControls | null>(null);
+  const [watchSyncOpen, setWatchSyncOpen] = useState(false);
 
   // ESP32 / Switch LDN state
   const [espDevice, setEspDevice] = useState<EspDevice | null>(null);
@@ -323,6 +325,87 @@ export default function Pk3EditorPage() {
 
   const isAdapterReady = Boolean(espDevice?.attached && espInfo && keyStatus?.complete);
 
+  const watchSyncCandidates = useMemo<WatchSyncCandidate[]>(() => {
+    const out: WatchSyncCandidate[] = [];
+    workspace.party.forEach((hex, idx) => {
+      if (!hex) return;
+      try {
+        out.push({ label: `隊伍 #${idx + 1}`, doc: parsePk3(hexToBytes(hex)) });
+      } catch {
+        // Skip invalid entry
+      }
+    });
+    workspace.box.forEach((entry, idx) => {
+      try {
+        out.push({ label: `電腦箱 #${idx + 1}`, doc: parsePk3(hexToBytes(entry.hex)) });
+      } catch {
+        // Skip invalid entry
+      }
+    });
+    return out;
+  }, [workspace.party, workspace.box]);
+
+  const handleApplyWatchReturn = (bytes80: Uint8Array, returnedDoc: Pk3Document) => {
+    const nextHex = bytesToHex(bytes80);
+    const targetPid = returnedDoc.readOnly.pid >>> 0;
+    const targetOtid = returnedDoc.readOnly.otid >>> 0;
+
+    let updatedExisting = false;
+    setWorkspace((prev) => {
+      const nextParty = prev.party.map((hex) => {
+        if (!hex || updatedExisting) return hex;
+        try {
+          const parsed = parsePk3(hexToBytes(hex));
+          if ((parsed.readOnly.pid >>> 0) === targetPid && (parsed.readOnly.otid >>> 0) === targetOtid) {
+            updatedExisting = true;
+            return nextHex;
+          }
+        } catch {
+          // Ignore
+        }
+        return hex;
+      });
+
+      const nextBox = prev.box.map((entry) => {
+        if (updatedExisting) return entry;
+        try {
+          const parsed = parsePk3(hexToBytes(entry.hex));
+          if ((parsed.readOnly.pid >>> 0) === targetPid && (parsed.readOnly.otid >>> 0) === targetOtid) {
+            updatedExisting = true;
+            return { ...entry, hex: nextHex };
+          }
+        } catch {
+          // Ignore
+        }
+        return entry;
+      });
+
+      if (updatedExisting) {
+        return { ...prev, party: nextParty, box: nextBox };
+      }
+
+      // Not found in existing slots: add to first empty party slot or box
+      const emptyIdx = nextParty.findIndex((s) => s === null);
+      if (emptyIdx >= 0) {
+        const appended = [...nextParty];
+        appended[emptyIdx] = nextHex;
+        return { ...prev, party: compactPartySlots(appended) };
+      }
+      return {
+        ...prev,
+        box: [
+          ...nextBox,
+          {
+            id: `watch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            hex: nextHex,
+            addedAt: Date.now(),
+            source: 'upload',
+          },
+        ],
+      };
+    });
+  };
+
   return (
     <div className='mx-auto max-w-4xl space-y-4 pt-12 pb-8 sm:space-y-5 sm:py-4'>
       <PageViewToggle />
@@ -416,8 +499,19 @@ export default function Pk3EditorPage() {
           onRemoveBoxEntry={handleRemoveBoxEntry}
           onExportBackup={handleExportBackup}
           onImportBackup={handleImportBackup}
+          onOpenWatchSync={() => setWatchSyncOpen(true)}
         />
       </div>
+
+      {/* Garmin Watch Sync Modal */}
+      {watchSyncOpen && (
+        <WatchSyncModal
+          candidates={watchSyncCandidates}
+          pokemonList={pokemonList}
+          onApplyWatchReturn={handleApplyWatchReturn}
+          onClose={() => setWatchSyncOpen(false)}
+        />
+      )}
 
       {/* Tabbed Popup Editor */}
       {selectedLocation && doc && edited && (

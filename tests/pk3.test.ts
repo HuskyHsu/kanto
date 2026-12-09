@@ -9,6 +9,17 @@ import { validatePk3Edits } from '../src/lib/pk3/legality.ts';
 import { parsePk3, Pk3ParseError } from '../src/lib/pk3/parser.ts';
 import { buildPresetPk3, GEN1_PRESETS } from '../src/lib/pk3/presets.ts';
 import { calculateMaxPp, serializePk3 } from '../src/lib/pk3/serializer.ts';
+import {
+  base64ToBytes,
+  bytesToBase64,
+  computeDayCareReport,
+  createDayCareSnapshot,
+  decodeNibbleRle,
+  encodeNibbleRle,
+  packDayCarePayload,
+  quantizeSpriteTo16Colors,
+  unpackWatchExport,
+} from '../src/lib/pk3/speciesBundle.ts';
 
 function buildValidPk3(options?: {
   pid?: number;
@@ -265,4 +276,120 @@ test('all Gen 1 presets parse cleanly with valid checksum, level, and species', 
   assert.equal(b.readOnly.language, 1);
   assert.equal(b.readOnly.nickname, 'イーブイ');
   assert.equal(b.readOnly.otName, 'カントー');
+});
+
+test('quantizeSpriteTo16Colors produces 16-color RGB565 palette with transparent index 0 and RLE roundtrip', () => {
+  const rgba = new Uint8ClampedArray(24 * 24 * 4);
+  for (let y = 0; y < 24; y++) {
+    for (let x = 0; x < 24; x++) {
+      const off = (y * 24 + x) * 4;
+      if (x >= 4 && x < 20 && y >= 4 && y < 20) {
+        rgba[off] = x < 12 ? 255 : 60;
+        rgba[off + 1] = y < 12 ? 210 : 120;
+        rgba[off + 2] = 40;
+        rgba[off + 3] = 255;
+      }
+    }
+  }
+  const sprite = quantizeSpriteTo16Colors(rgba, 24, 24);
+  assert.equal(sprite.paletteRgb565.length, 16);
+  assert.equal(sprite.paletteRgb565[0], 0);
+  assert.equal(sprite.indices.length, 576);
+  assert.equal(sprite.indices[0], 0);
+  assert.ok(sprite.indices[10 * 24 + 10]! > 0);
+
+  const rle = encodeNibbleRle(sprite.indices);
+  assert.ok(rle.length < 288);
+  const decoded = decodeNibbleRle(rle, 576);
+  assert.deepEqual(decoded, sprite.indices);
+});
+
+test('packDayCarePayload and unpackWatchExport roundtrip with Mini Bundle v2 binary layout', () => {
+  const raw = buildPresetPk3('charmander');
+  const doc = parsePk3(raw);
+  const rgba = new Uint8ClampedArray(24 * 24 * 4);
+  rgba.fill(255, 0, 24 * 24 * 4);
+  const sprite = quantizeSpriteTo16Colors(rgba, 24, 24);
+
+  const b64 = packDayCarePayload({
+    doc,
+    speciesName: '小火龍',
+    sprite,
+  });
+  const payload = base64ToBytes(b64);
+  assert.ok(payload.length > 80);
+  assert.equal(payload[80], 0x44);
+  assert.equal(payload[81], 0x02);
+  assert.equal(payload[82], 3);
+  assert.equal((payload[83]! & 0x02) !== 0, true);
+
+  const watchExportB64 = bytesToBase64(raw);
+  assert.equal(watchExportB64.length, 108);
+  const unpacked = unpackWatchExport(watchExportB64);
+  assert.equal(unpacked.doc.readOnly.nationalId, 4);
+
+  const snap = createDayCareSnapshot(doc, '小火龍');
+  const afterBytes = serializePk3(doc, {
+    ...doc.editable,
+    evs: { ...doc.editable.evs, spe: 24, atk: 12 },
+  });
+  const afterDoc = parsePk3(afterBytes);
+  const report = computeDayCareReport(snap, afterDoc);
+  assert.equal(report.hasSnapshot, true);
+  assert.equal(report.evDeltas.spe, 24);
+  assert.equal(report.evDeltas.atk, 12);
+  assert.equal(report.totalEvDelta, 36);
+
+  // Compact remote-sprite mode (no inline 24x24 pixels -> 2B nationalId)
+  const compactB64 = packDayCarePayload({
+    doc,
+    speciesName: '小火龍',
+    sprite: null,
+  });
+  const compactBytes = base64ToBytes(compactB64);
+  assert.equal((compactBytes[83]! & 0x02), 0);
+  const tailView = new DataView(compactBytes.buffer, compactBytes.byteOffset);
+  assert.equal(tailView.getUint16(compactBytes.length - 2, true), 4);
+  assert.ok(compactB64.length < 180);
+});
+
+test('packDayCarePayload permutes unencrypted GAEM .pk3 into PID % 24 encrypted order', () => {
+  const pid = 0x716d7fc5; // 0x716d7fc5 % 24 === 21 (MAEG, G at offset 36)
+  const otid = 0x1911c5c5;
+  const buf = new Uint8Array(80);
+  const view = new DataView(buf.buffer);
+  view.setUint32(0x00, pid, true);
+  view.setUint32(0x04, otid, true);
+  view.setUint8(0x12, 1);
+  view.setUint8(0x13, 0x02);
+
+  // Unencrypted GAEM layout (G=0, A=12, E=24, M=36)
+  const subView = new DataView(buf.buffer, 0x20, 48);
+  subView.setUint16(0, 63, true); // Abra
+  subView.setUint32(4, 560, true); // Lv.10 Medium Slow
+  subView.setUint8(9, 70); // Friendship
+  view.setUint16(0x1c, computeChecksum(buf.subarray(0x20, 0x50)), true);
+
+  const doc = parsePk3(buf);
+  assert.equal(doc.readOnly.isEncrypted, false);
+
+  const b64 = packDayCarePayload({ doc, speciesName: 'ケーシィ', sprite: null });
+  const payload = base64ToBytes(b64);
+  const outHeader = new DataView(payload.buffer, payload.byteOffset, 80);
+  const decrypted48 = xorSubstructures(payload.subarray(0x20, 0x50), pid, otid);
+  assert.equal(outHeader.getUint16(0x1c, true), computeChecksum(decrypted48));
+
+  const offsets = getSubstructureOffsets(pid);
+  assert.equal(offsets.G, 36);
+  const decView = new DataView(decrypted48.buffer, decrypted48.byteOffset, 48);
+  assert.equal(decView.getUint16(offsets.G, true), 63);
+  assert.equal(decView.getUint32(offsets.G + 4, true), 560);
+  assert.equal(decView.getUint8(offsets.G + 9), 70);
+
+  // parsePk3 also reads the re-encrypted 80B pk3 back cleanly
+  const reparsed = parsePk3(payload.subarray(0, 80));
+  assert.equal(reparsed.readOnly.isEncrypted, true);
+  assert.equal(reparsed.readOnly.nationalId, 63);
+  assert.equal(reparsed.readOnly.exp, 560);
+  assert.equal(reparsed.readOnly.level, 10);
 });

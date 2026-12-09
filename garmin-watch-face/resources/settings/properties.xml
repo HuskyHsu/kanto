@@ -1,0 +1,11 @@
+<properties xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <property id="pk3BundleBase64" type="string"></property>
+    <property id="showExportQr" type="boolean">false</property>
+    <property id="expRatePercent" type="number">100</property>
+    <property id="evRatePercent" type="number">100</property>
+    <property id="friendshipRatePercent" type="number">100</property>
+    <property id="pickupRewardPercent" type="number">100</property>
+    <property id="showEvBadges" type="boolean">true</property>
+    <property id="showMilestoneIcons" type="boolean">true</property>
+    <property id="spriteBaseUrl" type="string">https://huskyhsu.github.io/kanto/images/pmIcon/</property>
+</properties>

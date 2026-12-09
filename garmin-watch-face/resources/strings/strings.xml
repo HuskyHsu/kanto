@@ -1,0 +1,12 @@
+<strings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <string id="AppName">Day Care Watch</string>
+    <string id="Pk3BundleBase64Title">PK3 Day Care Bundle (Base64)</string>
+    <string id="ShowExportQrTitle">Show Export QR Code</string>
+    <string id="ExpRatePercentTitle">EXP Rate (%)</string>
+    <string id="EvRatePercentTitle">EV Rate (%)</string>
+    <string id="FriendshipRatePercentTitle">Friendship Rate (%)</string>
+    <string id="PickupRewardPercentTitle">Pickup Reward Rate (%)</string>
+    <string id="ShowEvBadgesTitle">Show Daily EV Badges</string>
+    <string id="ShowMilestoneIconsTitle">Show Evo / TM Icons</string>
+    <string id="SpriteBaseUrlTitle">Sprite Image Base URL</string>
+</strings>

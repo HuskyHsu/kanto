@@ -1,0 +1,29 @@
+<settings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <setting propertyKey="@Properties.pk3BundleBase64" title="@Strings.Pk3BundleBase64Title">
+        <settingConfig type="alphaNumeric" />
+    </setting>
+    <setting propertyKey="@Properties.showExportQr" title="@Strings.ShowExportQrTitle">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.expRatePercent" title="@Strings.ExpRatePercentTitle">
+        <settingConfig type="numeric" min="25" max="500" />
+    </setting>
+    <setting propertyKey="@Properties.evRatePercent" title="@Strings.EvRatePercentTitle">
+        <settingConfig type="numeric" min="25" max="500" />
+    </setting>
+    <setting propertyKey="@Properties.friendshipRatePercent" title="@Strings.FriendshipRatePercentTitle">
+        <settingConfig type="numeric" min="25" max="500" />
+    </setting>
+    <setting propertyKey="@Properties.pickupRewardPercent" title="@Strings.PickupRewardPercentTitle">
+        <settingConfig type="numeric" min="25" max="500" />
+    </setting>
+    <setting propertyKey="@Properties.showEvBadges" title="@Strings.ShowEvBadgesTitle">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.showMilestoneIcons" title="@Strings.ShowMilestoneIconsTitle">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.spriteBaseUrl" title="@Strings.SpriteBaseUrlTitle">
+        <settingConfig type="alphaNumeric" />
+    </setting>
+</settings>

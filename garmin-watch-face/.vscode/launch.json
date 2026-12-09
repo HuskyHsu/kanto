@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "monkeyc",
+      "request": "launch",
+      "name": "Run Day Care Watch (Venu 2 Plus)",
+      "device": "venu2plus",
+      "stopAtEntry": false
+    }
+  ]
+}
