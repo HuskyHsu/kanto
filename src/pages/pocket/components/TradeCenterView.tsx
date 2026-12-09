@@ -306,7 +306,7 @@ export function TradeCenterView({
               className='inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100'
             >
               <XCircle className='h-3.5 w-3.5' />
-              離開交換室
+              離開交換中心
             </button>
           )}
         </div>
@@ -466,7 +466,7 @@ export function TradeCenterView({
                   Switch
                 </span>
                 {opponentParty.length === 0 ? (
-                  <span className='text-slate-500'>等待主機連線加入...</span>
+                  <span>主機隊伍</span>
                 ) : (
                   <>
                     {opponentGame !== null && (
@@ -520,7 +520,7 @@ export function TradeCenterView({
             </div>
             {opponentParty.length === 0 ? (
               <div className='py-5 text-center text-xs text-slate-400'>
-                等待 Switch 進入交換中心...
+                等待 Switch 開房並進入交換中心...
               </div>
             ) : (
               <div className='grid grid-cols-3 gap-2 sm:grid-cols-6'>

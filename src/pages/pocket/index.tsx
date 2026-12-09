@@ -389,7 +389,7 @@ export default function Pk3EditorPage() {
                   ? '通訊交換進行中...'
                   : tradeControls.inTradeMenu
                     ? '交換桌已連線 · 點擊下方送出'
-                    : '2F 交換室連線中'}
+                    : '2F 交換中心連線中'}
               </span>
             </div>
             <div className='h-3 w-0.5 bg-[#34925e]/60' />
