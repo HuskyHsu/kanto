@@ -7,5 +7,5 @@
     <property id="pickupRewardPercent" type="number">100</property>
     <property id="showEvBadges" type="boolean">true</property>
     <property id="showMilestoneIcons" type="boolean">true</property>
-    <property id="spriteBaseUrl" type="string">https://huskyhsu.github.io/kanto/images/pmIcon/</property>
+    <property id="spriteBaseUrl" type="string">https://huskyhsu.github.io/kanto/images/pmIcon128/</property>
 </properties>
