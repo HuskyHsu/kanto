@@ -431,21 +431,6 @@ class ActivityMapper {
         return false;
     }
 
-    //! Returns true if the loaded Pokemon has reached any Mini Bundle v2 move-learn level.
-    public function hasNewMove(engine as Pk3DayCareEngine or Null) as Lang.Boolean {
-        if (engine == null || !engine.hasLoadedPokemon()) {
-            return false;
-        }
-        var level = engine.getLevel();
-        var thresholds = engine.getMoveThresholds();
-        for (var i = 0; i < thresholds.size(); i++) {
-            if (level >= thresholds[i]) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------

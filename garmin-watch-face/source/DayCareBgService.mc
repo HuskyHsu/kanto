@@ -34,8 +34,8 @@ class DayCareBgService extends System.ServiceDelegate {
 
         _pendingKey = desiredKey;
         var options = {
-            :maxWidth => 160,
-            :maxHeight => 160,
+            :maxWidth => 192,
+            :maxHeight => 192,
             :dithering => Communications.IMAGE_DITHERING_NONE
         };
         Communications.makeImageRequest(desiredUrl, null, options, method(:onImageReceived));
@@ -52,10 +52,12 @@ class DayCareBgService extends System.ServiceDelegate {
                 Background.exit(_pendingKey);
                 return;
             } catch (ex) {
+                System.println("DayCareBgService storage error: " + ex.getErrorMessage());
                 Background.exit(null);
                 return;
             }
         }
+        System.println("DayCareBgService image failed: code=" + responseCode.toString());
         Background.exit(null);
     }
 }

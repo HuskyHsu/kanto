@@ -55,7 +55,7 @@ module RateConfig {
             }
         } catch (ex) {
         }
-        return "https://huskyhsu.github.io/kanto/images/pmIcon128/";
+        return "https://huskyhsu.github.io/kanto/images/pmIcon192/";
     }
 
     function getPercentMultiplier(key as Lang.String, defaultPercent as Lang.Number) as Lang.Float {

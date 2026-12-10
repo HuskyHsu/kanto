@@ -7,6 +7,6 @@
     <string id="FriendshipRatePercentTitle">Friendship Rate (%)</string>
     <string id="PickupRewardPercentTitle">Pickup Reward Rate (%)</string>
     <string id="ShowEvBadgesTitle">Show Daily EV Badges</string>
-    <string id="ShowMilestoneIconsTitle">Show Evo / TM Icons</string>
+    <string id="ShowMilestoneIconsTitle">Show Evolution Icon</string>
     <string id="SpriteBaseUrlTitle">Sprite Image Base URL</string>
 </strings>

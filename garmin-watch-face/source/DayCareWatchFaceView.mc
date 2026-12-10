@@ -7,7 +7,6 @@ import Toybox.Math;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
-import Toybox.Timer;
 import Toybox.WatchUi;
 
 //! Garmin Venu 2 Plus (416x416 AMOLED) Day Care Watch Face View.
@@ -46,11 +45,13 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     private var _pokeballBmp as WatchUi.BitmapResource or Graphics.BitmapReference or Null;
 
     private var _isAwake as Boolean = true;
-    private var _animTimer as Timer.Timer or Null = null;
     private var _pickupTick as Number = 0;
+    private var _syncTick as Number = 0;
     private var _activePickup as Dictionary or Null = null;
     private var _cachedSpriteKey as String = "";
     private var _cachedSpriteBmp as WatchUi.BitmapResource or Graphics.BitmapReference or Null = null;
+    private var _cachedTimeStr as String = "";
+    private var _clockBmp as Graphics.BufferedBitmapReference or Null = null;
 
     // 28x28 Evolution Sparkle pixel art (M=mint, G=gold, W=white)
     private const EVO_SPARKLE = [
@@ -80,38 +81,6 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         "....GWG.....M...............",
         ".....G......M...............",
         ".....G......M...............",
-        "............................",
-        "............................"
-    ];
-
-    // 28x28 45-deg tilted TM Disc pixel art
-    private const TM_DISC = [
-        "............................",
-        "............................",
-        "..............WWWWWW........",
-        "............WWKKKKKKWW......",
-        "..........WWKKLLLLBBKKW.....",
-        ".........WKKLLLLLBBSSSKW....",
-        "........WKLLLLLLBBSSSSSKW...",
-        ".......WKLLLLLLBBSSSSSSKW...",
-        "......WKLLLLLLBBSSSSSSSBKW..",
-        ".....WKLLLLLLBBSSSSSSSBBKW..",
-        "....WKLLLLLLRRRRSSSSSBBBKW..",
-        "....WKLLLLLRRRkkRSSSBBBDKW..",
-        "...WKLLLLLRRkkHHkRSBBBDDKW..",
-        "...WKLLLLBRRkHHHkRBBBDDDKW..",
-        "..WKLLLLBBRkHHHkRRBBDDDKW...",
-        "..WKLLLBBSRkHHkkRRBDDDDKW...",
-        "..WKLLBBSSSRkkRRRBDDDDKW....",
-        "..WKLBBSSSSSRRRRBDDDDDKW....",
-        "..WKBBSSSSSSSBBBDDDDDKW.....",
-        "..WKBSSSSSSSBBBDDDDDKW......",
-        "...WKSSSSSSBBBDDDDDKW.......",
-        "...WKSSSSSBBBDDDDDKW........",
-        "....WKSSSBBBDDDDKKW.........",
-        ".....WKKBBBDDDKKWW..........",
-        "......WWKKKKKKWW............",
-        "........WWWWWW..............",
         "............................",
         "............................"
     ];
@@ -235,7 +204,7 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     }
 
     public function onHide() as Void {
-        stopPickupTimer();
+        _activePickup = null;
     }
 
     public function onSettingsChanged() as Void {
@@ -255,12 +224,20 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         loadCachedSprite();
     }
 
-    private function getFullSpriteKey() as String {
+    private function getSpriteUrl() as String {
         var rawKey = _engine.getSpriteKey();
         if (rawKey.length() == 0) {
             return "";
         }
         return RateConfig.getSpriteBaseUrl() + rawKey + ".png";
+    }
+
+    private function getFullSpriteKey() as String {
+        var url = getSpriteUrl();
+        if (url.length() == 0) {
+            return "";
+        }
+        return "v3:" + url;
     }
 
     private function loadCachedSprite() as Void {
@@ -282,26 +259,31 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     }
 
     private function requestRemoteSpriteIfNeeded() as Void {
-        var url = getFullSpriteKey();
+        var url = getSpriteUrl();
+        var key = getFullSpriteKey();
         if (url.length() == 0) {
             return;
         }
-        Application.Storage.setValue("desiredSpriteKey", url);
+        Application.Storage.setValue("desiredSpriteKey", key);
         Application.Storage.setValue("desiredSpriteUrl", url);
 
-        if (_cachedSpriteKey.equals(url) && _cachedSpriteBmp != null) {
+        if (_cachedSpriteKey.equals(key) && _cachedSpriteBmp != null) {
             return;
         }
         try {
-            Background.registerForTemporalEvent(new Time.Duration(5 * 60));
+            var lastTime = Background.getLastTemporalEventTime();
+            if (lastTime == null || Time.now().subtract(lastTime).value() >= 300) {
+                Background.registerForTemporalEvent(Time.now());
+            } else {
+                Background.registerForTemporalEvent(lastTime.add(new Time.Duration(300)));
+            }
         } catch (ex) {
         }
     }
 
-    //! Pure black OLED sleep mode (0% lit pixels) & immediate timer stop.
+    //! Pure black OLED sleep mode (0% lit pixels).
     public function onEnterSleep() as Void {
         _isAwake = false;
-        stopPickupTimer();
         _activePickup = null;
         _qrRenderer.clearCache();
         WatchUi.requestUpdate();
@@ -313,34 +295,15 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         _mapper.syncActivity(_engine);
         if (_mapper.hasPendingPickup()) {
             _activePickup = _mapper.popPendingPickup();
-            if (_activePickup != null) {
-                startPickupTimer();
-            }
+            _pickupTick = 0;
         }
         WatchUi.requestUpdate();
     }
 
-    private function startPickupTimer() as Void {
-        stopPickupTimer();
-        _pickupTick = 0;
-        _animTimer = new Timer.Timer();
-        (_animTimer as Timer.Timer).start(method(:onAnimTick), 200, true);
-    }
-
-    private function stopPickupTimer() as Void {
-        if (_animTimer != null) {
-            (_animTimer as Timer.Timer).stop();
-            _animTimer = null;
-        }
-    }
-
-    public function onAnimTick() as Void {
-        _pickupTick++;
-        if (_pickupTick >= 15) { // 15 * 200ms = 3.0s auto-stop
-            stopPickupTimer();
-            _activePickup = null;
-        }
-        WatchUi.requestUpdate();
+    private function isSyncingSprite() as Boolean {
+        return _engine.hasLoadedPokemon() &&
+            !(_cachedSpriteBmp != null && _cachedSpriteKey.equals(getFullSpriteKey())) &&
+            !_engine.hasPixels();
     }
 
     public function onUpdate(dc as Dc) as Void {
@@ -351,9 +314,21 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             return;
         }
 
+        // Advance frame counters on 1Hz awake updates (Watch Faces cannot use Toybox.Timer)
+        if (isSyncingSprite()) {
+            _syncTick = (_syncTick + 1) % 6;
+        }
+        if (_activePickup != null) {
+            _pickupTick++;
+            if (_pickupTick >= 6) {
+                _activePickup = null;
+                _pickupTick = 0;
+            }
+        }
+
         // 2. Export QR Mode
         if (RateConfig.isExportQrEnabled()) {
-            _qrRenderer.draw(dc, _engine.exportPk3Base64());
+            _qrRenderer.draw(dc, _engine.exportPk3Base64(), _engine);
             return;
         }
         _qrRenderer.clearCache();
@@ -372,8 +347,8 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             bbVal = 100;
         }
 
-        drawTopStatusAndClock(dc);
         drawCenterHero(dc, bbVal);
+        drawTopStatusAndClock(dc);
         drawBottomHud(dc, bbVal);
         drawBottomMetrics(dc);
     }
@@ -393,20 +368,20 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             battPct = 100;
         }
 
-        // Date + dot + 27x14 battery icon centered around x=208, y=24
+        // Date + dot + 37x16 battery icon centered around x=208, y=22
         var dateW = dc.getTextWidthInPixels(dateStr, Graphics.FONT_XTINY);
-        var totalTopW = dateW + 8 + 4 + 8 + 27;
+        var totalTopW = dateW + 8 + 4 + 8 + 37;
         var topStartX = CENTER_X - totalTopW / 2;
 
         dc.setColor(COL_DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(topStartX, 24, Graphics.FONT_XTINY, dateStr, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(topStartX, 22, Graphics.FONT_XTINY, dateStr, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
         dc.setColor(COL_DOT, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(topStartX + dateW + 10, 24, 2);
+        dc.fillCircle(topStartX + dateW + 10, 22, 2);
 
-        drawBatteryIcon(dc, topStartX + dateW + 20, 17, battPct);
+        drawBatteryIcon(dc, topStartX + dateW + 20, 15, battPct);
 
-        // Large digital clock HH:MM (FONT_NUMBER_MILD fits ~60px cap height matching mockup)
+        // Large bold digital clock HH:MM (0.9x of FONT_NUMBER_HOT, lowered to y=86, layered over hero)
         var clockTime = System.getClockTime();
         var hour = clockTime.hour;
         if (!System.getDeviceSettings().is24Hour) {
@@ -415,9 +390,53 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
                 hour = 12;
             }
         }
-        var timeStr = hour.format("%02d") + ":" + clockTime.min.format("%02d");
-        dc.setColor(COL_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(CENTER_X, 74, Graphics.FONT_NUMBER_MILD, timeStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        var hourStr = hour.format("%02d");
+        var minStr = clockTime.min.format("%02d");
+        var timeStr = hourStr + ":" + minStr;
+        if (!_cachedTimeStr.equals(timeStr) || _clockBmp == null) {
+            var hourW = dc.getTextWidthInPixels(hourStr, Graphics.FONT_NUMBER_HOT);
+            var minW = dc.getTextWidthInPixels(minStr, Graphics.FONT_NUMBER_HOT);
+            var halfW = hourW > minW ? hourW : minW;
+            var bw = halfW * 2 + 40;
+            var bh = Graphics.getFontHeight(Graphics.FONT_NUMBER_HOT);
+            var ref = Graphics.createBufferedBitmap({ :width => bw, :height => bh });
+            var bmp = ref.get();
+            if (bmp != null) {
+                var bdc = bmp.getDc();
+                bdc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
+                bdc.clear();
+                bdc.setColor(COL_WHITE, Graphics.COLOR_TRANSPARENT);
+                var cx = bw / 2;
+                var cy = bh / 2;
+                var hFlags = Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER;
+                var mFlags = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
+                var hX = cx - 12;
+                var mX = minStr.substring(0, 1).equals("1") ? (cx + 6) : (cx + 12);
+
+                // 5-pass bold hours & minutes
+                var offsets = [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]];
+                for (var oi = 0; oi < offsets.size(); oi++) {
+                    var ox = offsets[oi][0];
+                    var oy = offsets[oi][1];
+                    bdc.drawText(hX + ox, cy + oy, Graphics.FONT_NUMBER_HOT, hourStr, hFlags);
+                    bdc.drawText(mX + ox, cy + oy, Graphics.FONT_NUMBER_HOT, minStr, mFlags);
+                }
+
+                // Centered, vertically balanced colon dots
+                bdc.fillRoundedRectangle(cx - 4, cy - 22, 9, 12, 3);
+                bdc.fillRoundedRectangle(cx - 4, cy + 8, 9, 12, 3);
+            }
+            _clockBmp = ref;
+            _cachedTimeStr = timeStr;
+        }
+        if (_clockBmp != null) {
+            var bmpObj = (_clockBmp as Graphics.BufferedBitmapReference).get();
+            if (bmpObj != null) {
+                var sw = (bmpObj.getWidth() * 9) / 10;
+                var sh = (bmpObj.getHeight() * 9) / 10;
+                dc.drawScaledBitmap(CENTER_X - sw / 2, 86 - sh / 2, sw, sh, _clockBmp as Graphics.BufferedBitmapReference);
+            }
+        }
     }
 
     private function drawBatteryIcon(dc as Dc, x as Number, y as Number, pct as Number) as Void {
@@ -430,12 +449,13 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         var barColor = isLow ? COL_RED : COL_BATT_BAR;
 
         dc.setColor(frameColor, Graphics.COLOR_TRANSPARENT);
-        dc.drawRoundedRectangle(x, y + 2, 22, 10, 2);
-        dc.fillRectangle(x + 23, y + 4, 2, 6);
+        dc.drawRoundedRectangle(x, y, 33, 16, 3);
+        dc.drawRoundedRectangle(x + 1, y + 1, 31, 14, 2);
+        dc.fillRectangle(x + 34, y + 5, 3, 6);
 
         dc.setColor(barColor, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < bars; i++) {
-            dc.fillRectangle(x + 3 + i * 3 + i, y + 4, 2, 6);
+            dc.fillRectangle(x + 4 + i * 5, y + 4, 4, 8);
         }
     }
 
@@ -448,10 +468,10 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
 
         // Pickup animation offsets for sprite
         if (_activePickup != null) {
-            if (_pickupTick >= 4 && _pickupTick < 7) {
+            if (_pickupTick >= 2 && _pickupTick < 4) {
                 // Stage 2: chomp squash
                 spriteY += 3;
-            } else if (_pickupTick >= 7 && _pickupTick < 11) {
+            } else if (_pickupTick >= 4) {
                 // Stage 3: happy bounce
                 spriteY -= 6;
             }
@@ -472,9 +492,9 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         // Top-right corner zZ / musical note (hidden during pickup animation)
         if (_activePickup == null) {
             if (bbVal <= 20) {
-                drawGrid15x(dc, 294, 126, ICON_ZZZ, { '#' => COL_ORANGE });
+                drawGrid15x(dc, 302, 134, ICON_ZZZ, { '#' => COL_ORANGE });
             } else if (bbVal >= 85) {
-                drawGrid15x(dc, 294, 126, ICON_NOTE, { '#' => COL_MINT });
+                drawGrid15x(dc, 302, 134, ICON_NOTE, { '#' => COL_MINT });
             }
         } else {
             drawPickupAnimation(dc);
@@ -520,27 +540,57 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             }
         }
 
-        // Placeholder: Egg sprite when syncing a loaded .pk3, Pokeball sprite when empty
+        // Placeholder: Pokeball + rising transfer lines when syncing, Egg + "No .pk3" when empty
         if (_engine.hasLoadedPokemon()) {
-            if (_eggBmp == null) {
-                _eggBmp = WatchUi.loadResource(Rez.Drawables.EggSprite);
+            if (_pokeballBmp == null) {
+                _pokeballBmp = WatchUi.loadResource(Rez.Drawables.PokeballSprite);
             }
-            if (_eggBmp != null) {
-                dc.drawBitmap(CENTER_X - 64, 196 - 64 - 8, _eggBmp as WatchUi.BitmapResource);
+            var bobY = 0;
+            if (_syncTick == 1 || _syncTick == 2) {
+                bobY = -2;
+            } else if (_syncTick == 4 || _syncTick == 5) {
+                bobY = 2;
             }
-            dc.setColor(COL_MINT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(CENTER_X, 264, Graphics.FONT_XTINY, "Syncing #" + _engine.getNationalId().toString(), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            drawTransferLines(dc, _syncTick, true);
+            if (_pokeballBmp != null) {
+                dc.drawBitmap(CENTER_X - 96, 196 - 96 + bobY, _pokeballBmp as WatchUi.BitmapResource);
+            }
+            drawTransferLines(dc, _syncTick, false);
             return;
         }
 
-        if (_pokeballBmp == null) {
-            _pokeballBmp = WatchUi.loadResource(Rez.Drawables.PokeballSprite);
+        if (_eggBmp == null) {
+            _eggBmp = WatchUi.loadResource(Rez.Drawables.EggSprite);
         }
-        if (_pokeballBmp != null) {
-            dc.drawBitmap(CENTER_X - 64, 196 - 64 - 8, _pokeballBmp as WatchUi.BitmapResource);
+        if (_eggBmp != null) {
+            dc.drawBitmap(CENTER_X - 96, 196 - 96 - 10, _eggBmp as WatchUi.BitmapResource);
         }
         dc.setColor(COL_DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(CENTER_X, 264, Graphics.FONT_XTINY, "No .pk3", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    //! Draws animated Link-Cable / PC-transfer light streaks around the Pokeball.
+    private function drawTransferLines(dc as Dc, tick as Number, backLayer as Boolean) as Void {
+        // 6 vertical columns around & across the 192x192 Pokeball
+        var xs = [132, 156, 180, 234, 258, 282];
+        var phases = [0, 3, 1, 4, 2, 5];
+        var heights = [18, 24, 16, 22, 18, 20];
+        var colors = [COL_SKY, COL_MINT, COL_WHITE, COL_MINT, COL_SKY, COL_WHITE];
+
+        for (var i = 0; i < 6; i++) {
+            var isFront = (i == 1 || i == 4);
+            if (isFront == backLayer) {
+                continue;
+            }
+            var step = (tick + phases[i]) % 6;
+            var lineY = 250 - step * 24;
+            var lineH = heights[i];
+            dc.setColor(colors[i], Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(xs[i], lineY, 2, lineH);
+            // Bright 2x2 leading pixel tip
+            dc.setColor(COL_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(xs[i], lineY, 2, 3);
+        }
     }
 
     private function drawEvBadges(dc as Dc) as Void {
@@ -561,7 +611,7 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         var gap = 6;
         var totalH = count * pillH + (count - 1) * gap;
         var startY = 196 - totalH / 2;
-        var rightX = 104;
+        var rightX = 98;
 
         for (var i = 0; i < count; i++) {
             var txt = labels[i];
@@ -582,40 +632,18 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     }
 
     private function drawMilestoneIcons(dc as Dc) as Void {
-        var showEvo = _mapper.canEvolve(_engine);
-        var showMove = _mapper.hasNewMove(_engine);
-        if (!showEvo && !showMove) {
+        if (!_mapper.canEvolve(_engine)) {
             return;
         }
 
         var iconX = 326;
-        var totalH = (showEvo && showMove) ? (42 + 8 + 42) : 42;
-        var curY = 196 - totalH / 2;
-
-        if (showEvo) {
-            var evoPal = {
-                'M' => COL_MINT,
-                'G' => COL_YELLOW,
-                'W' => COL_WHITE
-            };
-            drawGrid15x(dc, iconX, curY, EVO_SPARKLE, evoPal);
-            curY += 50;
-        }
-
-        if (showMove) {
-            var tmPal = {
-                'W' => COL_WHITE,
-                'K' => 0x1E242B,
-                'k' => 0x1E242B,
-                'H' => COL_WHITE,
-                'S' => COL_WHITE,
-                'L' => 0x99F6E4,
-                'R' => 0x2DD4BF,
-                'B' => 0x5EEAD4,
-                'D' => 0x0D9488
-            };
-            drawGrid15x(dc, iconX, curY, TM_DISC, tmPal);
-        }
+        var curY = 196 - 21;
+        var evoPal = {
+            'M' => COL_MINT,
+            'G' => COL_YELLOW,
+            'W' => COL_WHITE
+        };
+        drawGrid15x(dc, iconX, curY, EVO_SPARKLE, evoPal);
     }
 
     //! 3-Stage Pickup Frame Animation (0..3s at 200ms/tick = 15 ticks).
@@ -629,28 +657,28 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         var gainText = pickup[:gainText] as String;
 
         var bubbleText = title;
-        if (_pickupTick >= 7) {
+        if (_pickupTick >= 4) {
             bubbleText = gainText;
-        } else if (_pickupTick >= 4) {
+        } else if (_pickupTick >= 2) {
             bubbleText = "Ate it!";
         }
 
-        // Stage 1 (0..3): Item pops in at top-right of sprite
-        // Stage 2 (4..6): Item moves toward Pokemon center
-        if (_pickupTick < 7) {
+        // Stage 1 (1): Item pops in at top-right of sprite
+        // Stage 2 (2..3): Item moves toward Pokemon center
+        if (_pickupTick < 4) {
             var ix = 286;
             var iy = 136;
-            if (_pickupTick >= 4) {
-                var progress = _pickupTick - 3; // 1..3
-                ix -= progress * 12;
-                iy += progress * 6;
+            if (_pickupTick >= 2) {
+                var progress = _pickupTick - 1; // 1..2
+                ix -= progress * 18;
+                iy += progress * 9;
             }
             drawPickupItemIcon(dc, ix, iy, itemKind);
         }
 
-        // Stage 3 (7..14): Pixel hearts float up
-        if (_pickupTick >= 7) {
-            var floatUp = (_pickupTick - 7) * 2;
+        // Stage 3 (4..5): Pixel hearts float up
+        if (_pickupTick >= 4) {
+            var floatUp = (_pickupTick - 3) * 6;
             if (floatUp > 14) {
                 floatUp = 14;
             }
@@ -709,8 +737,11 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
 
         if (_mapper.isBodyBatteryHealing()) {
             var lvWidth = dc.getTextWidthInPixels(lvStr, Graphics.FONT_XTINY);
-            drawPixelTextCentered(dc, hudX + lvWidth + 11, lvY, 2, "+", COL_RED);
-            drawPixelGrid(dc, hudX + lvWidth + 19, lvY - 6, 2, ICON_HEART, { '#' => COL_RED });
+            var plusCx = hudX + lvWidth + 13;
+            dc.setColor(COL_RED, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(plusCx - 6, lvY - 2, 12, 4);
+            dc.fillRectangle(plusCx - 2, lvY - 6, 4, 12);
+            drawPixelGrid(dc, plusCx + 10, lvY - 6, 2, ICON_HEART, { '#' => COL_RED });
         }
 
         dc.setColor(COL_HUD_TEXT, Graphics.COLOR_TRANSPARENT);
@@ -796,7 +827,7 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         var hr = _mapper.getCurrentHeartRate();
         var hrStr = hr != null ? (hr as Number).toString() : "--";
 
-        var y = 372;
+        var y = 368;
         var stepsW = dc.getTextWidthInPixels(stepsStr, Graphics.FONT_XTINY);
         var hrW = dc.getTextWidthInPixels(hrStr, Graphics.FONT_XTINY);
         // Layout: [14px footprint] + 5 + [stepsW] + 10 + [dot] + 10 + [12px heart] + 5 + [hrW]

@@ -26,3 +26,5 @@ dist-ssr
 scripts/cache/*/*.json
 # Garmin Connect IQ build output
 garmin-watch-face/bin/
+garmin-watch-face/developer_key
+garmin-watch-face/*.der

@@ -1,0 +1,179 @@
+name: Garmin Watch Face CI & IQ Packaging
+
+on:
+  push:
+    paths:
+      - 'garmin-watch-face/**'
+      - '.github/workflows/garmin-ci.yml'
+  pull_request:
+    paths:
+      - 'garmin-watch-face/**'
+      - '.github/workflows/garmin-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  garmin-xml-check:
+    name: Validate Garmin XML Resources
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Garmin XML resources
+        run: |
+          python3 -c '
+          import glob, xml.etree.ElementTree as ET
+          files = ["garmin-watch-face/manifest.xml"] + sorted(glob.glob("garmin-watch-face/resources*/**/*.xml", recursive=True))
+          for f in files:
+              ET.parse(f)
+              print(f"OK: {f}")
+          '
+
+  garmin-ciq-build:
+    name: Garmin Connect IQ Compile Check (venu2plus)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate ephemeral key for compile check
+        run: |
+          if [ ! -f garmin-watch-face/developer_key ]; then
+            openssl genrsa -out garmin-watch-face/developer_key.pem 4096
+            openssl pkcs8 -topk8 -inform PEM -outform DER -in garmin-watch-face/developer_key.pem -out garmin-watch-face/developer_key -nocrypt
+            rm -f garmin-watch-face/developer_key.pem
+          fi
+
+      - name: Compile release .prg (venu2plus)
+        uses: blackshadev/garmin-connectiq-build-action@9.3.0
+        with:
+          projectJungle: ./garmin-watch-face/monkey.jungle
+          developerKey: ./garmin-watch-face/developer_key
+          outputPath: ./garmin-watch-face/bin/daycare-watch-ci.prg
+          device: venu2plus
+          typeCheck: "1"
+          extraArgs: "-w -r"
+
+      - name: Compile unit-test .prg (-t)
+        uses: blackshadev/garmin-connectiq-build-action@9.3.0
+        with:
+          projectJungle: ./garmin-watch-face/monkey.jungle
+          developerKey: ./garmin-watch-face/developer_key
+          outputPath: ./garmin-watch-face/bin/daycare-watch-test-ci.prg
+          device: venu2plus
+          typeCheck: "1"
+          extraArgs: "-w -t"
+
+  garmin-iq-package:
+    name: Build Signed .iq Package
+    needs: [garmin-xml-check, garmin-ciq-build]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    environment: garmin
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Decode GARMIN_DEVELOPER_KEY_BASE64
+        env:
+          KEY_B64: ${{ secrets.GARMIN_DEVELOPER_KEY_BASE64 }}
+        run: |
+          if [ -z "$KEY_B64" ]; then
+            echo "::error::Missing Environment secret GARMIN_DEVELOPER_KEY_BASE64 in 'garmin' environment!"
+            exit 1
+          fi
+          printf '%s' "$KEY_B64" | base64 -d > ./garmin-watch-face/developer_key
+          chmod 600 ./garmin-watch-face/developer_key
+
+      - name: Stamp version for CI package
+        id: pkg
+        run: |
+          python3 - <<'PY'
+          import os, re
+
+          ref = os.environ.get("GITHUB_REF", "")
+          run_num = os.environ.get("GITHUB_RUN_NUMBER", "1")
+          branch = os.environ.get("GITHUB_REF_NAME", "dev")
+          safe_branch = re.sub(r"[^A-Za-z0-9._-]", "-", branch)
+
+          with open("garmin-watch-face/manifest.xml", "r", encoding="utf-8") as f:
+              manifest = f.read()
+
+          if re.search(r'(<iq:application\b[^>]*?\bversion=")[^"]+(")', manifest):
+              manifest = re.sub(
+                  r'(<iq:application\b[^>]*?\bversion=")[^"]+(")',
+                  rf'\g<1>1.0.{run_num}\g<2>',
+                  manifest,
+                  count=1,
+              )
+          else:
+              manifest = re.sub(
+                  r'(<iq:application\b[^>]*?)(\s*>)',
+                  rf'\g<1> version="1.0.{run_num}"\g<2>',
+                  manifest,
+                  count=1,
+              )
+
+          with open("garmin-watch-face/manifest.xml", "w", encoding="utf-8") as f:
+              f.write(manifest)
+
+          pkg_label = "release" if ref == "refs/heads/main" else safe_branch
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"pkg_label={pkg_label}\n")
+          print(f"Configured version=1.0.{run_num}, pkg_label={pkg_label}")
+          PY
+
+      - name: Export signed .iq package
+        uses: blackshadev/garmin-connectiq-build-action@9.3.0
+        with:
+          projectJungle: ./garmin-watch-face/monkey.jungle
+          developerKey: ./garmin-watch-face/developer_key
+          outputPath: ./garmin-watch-face/bin/daycare-watch-${{ steps.pkg.outputs.pkg_label }}.iq
+          device: venu2plus
+          typeCheck: "1"
+          extraArgs: "-e -w -r"
+
+      - name: Export signed .prg (USB sideload)
+        uses: blackshadev/garmin-connectiq-build-action@9.3.0
+        with:
+          projectJungle: ./garmin-watch-face/monkey.jungle
+          developerKey: ./garmin-watch-face/developer_key
+          outputPath: ./garmin-watch-face/bin/daycare-watch-${{ steps.pkg.outputs.pkg_label }}.prg
+          device: venu2plus
+          typeCheck: "1"
+          extraArgs: "-w -r"
+
+      - name: Print package checksums
+        run: |
+          IQ_FILE="./garmin-watch-face/bin/daycare-watch-${{ steps.pkg.outputs.pkg_label }}.iq"
+          PRG_FILE="./garmin-watch-face/bin/daycare-watch-${{ steps.pkg.outputs.pkg_label }}.prg"
+          echo "=== Package Checksums ==="
+          md5sum "$IQ_FILE" "$PRG_FILE"
+          sha256sum "$IQ_FILE" "$PRG_FILE"
+
+          {
+            echo "### Package Checksums (\`daycare-watch-${{ steps.pkg.outputs.pkg_label }}\`)"
+            echo "| File | MD5 | SHA-256 |"
+            echo "| --- | --- | --- |"
+            for f in "$IQ_FILE" "$PRG_FILE"; do
+              fname=$(basename "$f")
+              fmd5=$(md5sum "$f" | awk '{print $1}')
+              fsha=$(sha256sum "$f" | awk '{print $1}')
+              echo "| \`$fname\` | \`$fmd5\` | \`$fsha\` |"
+            done
+          } > "$RUNNER_TEMP/checksums.md"
+          cat "$RUNNER_TEMP/checksums.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload CI Artifact (.iq & .prg)
+        uses: actions/upload-artifact@v4
+        with:
+          name: daycare-watch-${{ steps.pkg.outputs.pkg_label }}-package
+          path: |
+            ./garmin-watch-face/bin/daycare-watch-${{ steps.pkg.outputs.pkg_label }}.iq
+            ./garmin-watch-face/bin/daycare-watch-${{ steps.pkg.outputs.pkg_label }}.prg
+          retention-days: 30

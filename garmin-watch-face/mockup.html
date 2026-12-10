@@ -331,6 +331,81 @@
       animation: pkChomp 0.48s ease-in-out;
     }
 
+    .sprite-img.syncing {
+      width: 192px;
+      height: 192px;
+      animation: pokeballBob 1.1s steps(4, end) infinite;
+    }
+
+    .sprite-img.empty {
+      width: 192px;
+      height: 192px;
+      transform: translateY(-10px);
+    }
+
+    .transfer-lines {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 150px;
+      height: 150px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: none;
+      z-index: 2;
+    }
+
+    .transfer-lines.show {
+      display: block;
+    }
+
+    .transfer-line {
+      position: absolute;
+      width: 2px;
+      border-radius: 1px;
+      animation: transferRise 1.08s linear infinite;
+    }
+
+    .transfer-line::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2px;
+      height: 3px;
+      background: #ffffff;
+    }
+
+    @keyframes transferRise {
+      0% { transform: translateY(54px); opacity: 0.2; }
+      25% { opacity: 1; }
+      80% { opacity: 0.95; }
+      100% { transform: translateY(-66px); opacity: 0; }
+    }
+
+    @keyframes pokeballBob {
+      0%, 100% { transform: translateY(0); }
+      33% { transform: translateY(-2px); }
+      66% { transform: translateY(2px); }
+    }
+
+    .empty-status-label {
+      position: absolute;
+      left: 50%;
+      bottom: 8px;
+      transform: translateX(-50%);
+      font-size: 14px;
+      font-weight: 600;
+      color: #9aa4b2;
+      letter-spacing: 0.04em;
+      display: none;
+      z-index: 2;
+    }
+
+    .empty-status-label.show {
+      display: block;
+    }
+
     @keyframes pkBounce {
       0%, 100% { transform: translateY(0); }
       35% { transform: translateY(-7px); }
@@ -883,22 +958,28 @@
                 <!-- Left Side EV Micro-Badges -->
                 <div class="side-slot left" id="evSlot"></div>
 
-                <!-- 192x192 Pokemon Sprite -->
+                <!-- 192x192 Pokemon Sprite / 128x128 Syncing Pokeball / Empty Egg -->
                 <img
                   id="spriteImg"
                   class="sprite-img"
                   src="../public/images/pmIcon/25.png"
                   alt="Pokemon Sprite"
                 />
+                <div class="transfer-lines" id="transferLines" aria-hidden="true">
+                  <span class="transfer-line" style="left: 10px; top: 70px; height: 18px; background: #38bdf8; animation-delay: 0s;"></span>
+                  <span class="transfer-line" style="left: 30px; top: 70px; height: 24px; background: #3ee0b0; animation-delay: -0.54s;"></span>
+                  <span class="transfer-line" style="left: 50px; top: 70px; height: 16px; background: #ffffff; animation-delay: -0.18s;"></span>
+                  <span class="transfer-line" style="left: 98px; top: 70px; height: 22px; background: #3ee0b0; animation-delay: -0.72s;"></span>
+                  <span class="transfer-line" style="left: 118px; top: 70px; height: 18px; background: #38bdf8; animation-delay: -0.36s;"></span>
+                  <span class="transfer-line" style="left: 138px; top: 70px; height: 20px; background: #ffffff; animation-delay: -0.9s;"></span>
+                </div>
+                <div class="empty-status-label" id="emptyStatusLabel">No .pk3</div>
 
                 <!-- Right Side Pure Pixel Item Icons -->
                 <div class="side-slot right">
                   <div class="pixel-event-stack">
                     <div class="pixel-item-badge" id="badgeEvolve" title="可進化">
                       <svg id="evoSparkleSvg" width="42" height="42" viewBox="0 0 28 28" shape-rendering="crispEdges"></svg>
-                    </div>
-                    <div class="pixel-item-badge" id="badgeMove" title="可學新招式">
-                      <svg id="tmDiscSvg" width="44" height="44" viewBox="0 0 28 28" shape-rendering="crispEdges"></svg>
                     </div>
                   </div>
                 </div>
@@ -1012,9 +1093,11 @@
 
             <!-- Export QR Mode Overlay (108-char Base64) -->
             <div class="qr-overlay">
-              <div class="qr-label">匯出 .pk3 至 /pocket</div>
-              <svg id="mockQrSvg" width="210" height="210" viewBox="0 0 29 29" shape-rendering="crispEdges"></svg>
-              <div class="qr-sub">108 chars Base64 · Day Care</div>
+              <div class="qr-label" id="qrTopLine1">#25 · Lv.16</div>
+              <div class="qr-sub" id="qrTopLine2" style="margin-bottom: 4px;">EXP 48% · Fr 70</div>
+              <svg id="mockQrSvg" width="205" height="205" viewBox="0 0 29 29" shape-rendering="crispEdges"></svg>
+              <div class="qr-sub" id="qrBotLine1" style="margin-top: 6px; color: #374151; font-weight: 600;">HP 0  ATK 2  DEF 0</div>
+              <div class="qr-sub" id="qrBotLine2" style="color: #374151; font-weight: 600;">SPA 0  SPD 0  SPE 4</div>
             </div>
 
             <!-- Optional Layout Guides -->
@@ -1057,6 +1140,11 @@
             <label class="toggle-label">
               <input type="checkbox" id="chkShiny" /> 色違 (s.png)
             </label>
+          </div>
+          <div class="chip-group" id="spriteStateChips" style="margin-top: 8px;">
+            <button class="chip-btn active" data-sstate="loaded">已載入寶可夢</button>
+            <button class="chip-btn" data-sstate="syncing">傳送中 (Syncing)</button>
+            <button class="chip-btn" data-sstate="empty">無資料 (No .pk3)</button>
           </div>
         </div>
 
@@ -1141,15 +1229,11 @@
         </div>
 
         <div class="ctrl-card">
-          <div class="ctrl-title">右側純像素提醒圖示（28×28 細緻網格）</div>
+          <div class="ctrl-title">右側純像素進化提醒圖示（28×28 細緻網格）</div>
           <div class="ctrl-row">
             <label class="toggle-label">
               <input type="checkbox" id="chkEvolve" />
               ✦ 進化閃耀光芒
-            </label>
-            <label class="toggle-label">
-              <input type="checkbox" id="chkMove" />
-              💿 TM 光碟（新招式）
             </label>
           </div>
         </div>
@@ -1190,7 +1274,7 @@
       hr: 72,
       evBadges: ["+2 ATK", "+4 SPE"],
       evolve: false,
-      newMove: false,
+      spriteState: "loaded", // "loaded" | "syncing" | "empty"
     };
 
     // DOM References
@@ -1264,40 +1348,6 @@
         "............................",
       ], { M: "#3ee0b0", G: "#facc15", W: "#ffffff" });
 
-      drawPixelGrid("tmDiscSvg", [
-        "............................",
-        "............................",
-        "..............WWWWWW........",
-        "............WWKKKKKKWW......",
-        "..........WWKKLLLLBBKKW.....",
-        ".........WKKLLLLLBBSSSKW....",
-        "........WKLLLLLLBBSSSSSKW...",
-        ".......WKLLLLLLBBSSSSSSKW...",
-        "......WKLLLLLLBBSSSSSSSBKW..",
-        ".....WKLLLLLLBBSSSSSSSBBKW..",
-        "....WKLLLLLLRRRRSSSSSBBBKW..",
-        "....WKLLLLLRRRkkRSSSBBBDKW..",
-        "...WKLLLLLRRkkHHkRSBBBDDKW..",
-        "...WKLLLLBRRkHHHkRBBBDDDKW..",
-        "..WKLLLLBBRkHHHkRRBBDDDKW...",
-        "..WKLLLBBSRkHHkkRRBDDDDKW...",
-        "..WKLLBBSSSRkkRRRBDDDDKW....",
-        "..WKLBBSSSSSRRRRBDDDDDKW....",
-        "..WKBBSSSSSSSBBBDDDDDKW.....",
-        "..WKBSSSSSSSBBBDDDDDKW......",
-        "...WKSSSSSSBBBDDDDDKW.......",
-        "...WKSSSSSBBBDDDDDKW........",
-        "....WKSSSBBBDDDDKKW.........",
-        ".....WKKBBBDDDKKWW..........",
-        "......WWKKKKKKWW............",
-        "........WWWWWW..............",
-        "............................",
-        "............................",
-      ], {
-        W: "#ffffff", K: "#1e242b", k: "#1e242b", H: "#ffffff",
-        S: "#ffffff", L: "#99f6e4", R: "#2dd4bf", B: "#5eead4", D: "#0d9488",
-      });
-
       // Deterministic 29x29 mock QR Code for Export Mode preview
       const qrSvg = document.getElementById("mockQrSvg");
       if (qrSvg && qrSvg.childElementCount === 0) {
@@ -1338,11 +1388,38 @@
     // Watch Face Renderers
     // =========================================================
     function renderSprite() {
+      const transferLines = document.getElementById("transferLines");
+      const emptyLabel = document.getElementById("emptyStatusLabel");
+      spriteImg.classList.remove("syncing", "empty");
+      transferLines.classList.remove("show");
+      emptyLabel.classList.remove("show");
+
+      if (state.spriteState === "empty") {
+        spriteImg.classList.add("empty");
+        emptyLabel.classList.add("show");
+        spriteImg.onerror = null;
+        spriteImg.src = "../public/images/pmIcon192/egg.png";
+        return;
+      }
+
+      if (state.spriteState === "syncing") {
+        spriteImg.classList.add("syncing");
+        transferLines.classList.add("show");
+        spriteImg.onerror = null;
+        spriteImg.src = "../public/images/pmIcon192/pokeball.png";
+        return;
+      }
+
       const id = Math.max(1, Math.min(386, Number(state.dexId) || 25));
-      const normalSrc = `../public/images/pmIcon/${id}.png`;
-      const targetSrc = state.shiny ? `../public/images/pmIcon/${id}s.png` : normalSrc;
+      const normalSrc = `../public/images/pmIcon192/${id}.png`;
+      const fallbackSrc = `../public/images/pmIcon/${id}.png`;
+      const targetSrc = state.shiny ? `../public/images/pmIcon192/${id}s.png` : normalSrc;
       spriteImg.onerror = () => {
-        if (spriteImg.src !== normalSrc) spriteImg.src = normalSrc;
+        if (spriteImg.src !== normalSrc && !spriteImg.src.endsWith(`/pmIcon/${id}.png`)) {
+          spriteImg.src = normalSrc;
+        } else if (!spriteImg.src.endsWith(`/pmIcon/${id}.png`)) {
+          spriteImg.src = fallbackSrc;
+        }
       };
       spriteImg.src = targetSrc;
     }
@@ -1406,10 +1483,13 @@
       // Side Pixel Event Icons
       const isActive = state.mode === "active";
       document.getElementById("badgeEvolve").style.display = state.evolve && isActive ? "inline-flex" : "none";
-      document.getElementById("badgeMove").style.display = state.newMove && isActive ? "inline-flex" : "none";
 
       // Level & EXP (snapped to 29 yellow ticks in 172px)
       document.getElementById("viewLevel").textContent = `Lv.${state.level}`;
+      const qrTop1 = document.getElementById("qrTopLine1");
+      const qrTop2 = document.getElementById("qrTopLine2");
+      if (qrTop1) qrTop1.textContent = `#${state.dexId} · Lv.${state.level}`;
+      if (qrTop2) qrTop2.textContent = `EXP ${state.exp}% · Fr 70`;
       const expFill = document.getElementById("viewExpFill");
       const totalCells = 29;
       const filledCells = state.exp <= 0 ? 0 : Math.min(totalCells, Math.round((state.exp / 100) * totalCells));
@@ -1691,9 +1771,14 @@
       renderWatch();
     });
 
-    document.getElementById("chkMove").addEventListener("change", (e) => {
-      state.newMove = e.target.checked;
-      renderWatch();
+    document.querySelectorAll("#spriteStateChips .chip-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.spriteState = btn.dataset.sstate;
+        document.querySelectorAll("#spriteStateChips .chip-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderSprite();
+        renderWatch();
+      });
     });
 
     // Pickup & Wake Triggers
