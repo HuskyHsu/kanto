@@ -42,6 +42,9 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     private var _mapper as ActivityMapper;
     private var _qrRenderer as QrCodeRenderer;
 
+    private var _eggBmp as WatchUi.BitmapResource or Graphics.BitmapReference or Null;
+    private var _pokeballBmp as WatchUi.BitmapResource or Graphics.BitmapReference or Null;
+
     private var _isAwake as Boolean = true;
     private var _animTimer as Timer.Timer or Null = null;
     private var _pickupTick as Number = 0;
@@ -517,22 +520,27 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             }
         }
 
-        // Fallback Pokeball silhouette when no bundle is loaded yet
-        var cx = x0 + 96;
-        var cy = y0 + 96;
-        dc.setColor(0x1E2530, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(cx, cy, 48);
-        dc.setColor(0x353F4D, Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(cx, cy, 48);
-        dc.fillRectangle(cx - 48, cy - 3, 96, 6);
-        dc.setColor(COL_BG, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(cx, cy, 14);
-        dc.setColor(COL_MINT, Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(cx, cy, 14);
-        var statusLabel = _engine.hasLoadedPokemon()
-            ? ("Syncing #" + _engine.getNationalId().toString())
-            : "No .pk3";
-        dc.drawText(cx, y0 + 162, Graphics.FONT_XTINY, statusLabel, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        // Placeholder: Egg sprite when syncing a loaded .pk3, Pokeball sprite when empty
+        if (_engine.hasLoadedPokemon()) {
+            if (_eggBmp == null) {
+                _eggBmp = WatchUi.loadResource(Rez.Drawables.EggSprite);
+            }
+            if (_eggBmp != null) {
+                dc.drawBitmap(CENTER_X - 64, 196 - 64 - 8, _eggBmp as WatchUi.BitmapResource);
+            }
+            dc.setColor(COL_MINT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(CENTER_X, 264, Graphics.FONT_XTINY, "Syncing #" + _engine.getNationalId().toString(), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            return;
+        }
+
+        if (_pokeballBmp == null) {
+            _pokeballBmp = WatchUi.loadResource(Rez.Drawables.PokeballSprite);
+        }
+        if (_pokeballBmp != null) {
+            dc.drawBitmap(CENTER_X - 64, 196 - 64 - 8, _pokeballBmp as WatchUi.BitmapResource);
+        }
+        dc.setColor(COL_DIM, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(CENTER_X, 264, Graphics.FONT_XTINY, "No .pk3", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     private function drawEvBadges(dc as Dc) as Void {
