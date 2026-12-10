@@ -4,7 +4,9 @@ import zlib from 'node:zlib';
 
 const SRC_DIR = path.resolve('public/images/pmIcon');
 const OUT_DIR = path.resolve('public/images/pmIcon192');
-const SCALE = 3;
+const TARGET_SIZE = 192;
+const MAX_CONTENT = 176; // Leave >= 8px margin on each side of 192x192
+const MAX_SCALE = 5;
 
 const CRC_TABLE = new Uint32Array(256);
 for (let n = 0; n < 256; n++) {
@@ -67,7 +69,7 @@ function unfilterScanlines(raw, width, height, bpp) {
   return out;
 }
 
-function upscaleNearestNxPng(inputBuf, scale) {
+function upscaleCroppedCentered192(inputBuf) {
   const sig = inputBuf.subarray(0, 8);
   const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   if (!sig.equals(PNG_SIG)) {
@@ -79,6 +81,7 @@ function upscaleNearestNxPng(inputBuf, scale) {
   let height = 0;
   let bitDepth = 0;
   let colorType = 0;
+  let trnsData = null;
   const preservedChunks = [];
   const idatParts = [];
 
@@ -100,6 +103,7 @@ function upscaleNearestNxPng(inputBuf, scale) {
         throw new Error(`Unsupported PNG format: bitDepth=${bitDepth}, colorType=${colorType}`);
       }
     } else if (type === 'PLTE' || type === 'tRNS') {
+      if (type === 'tRNS') trnsData = data;
       preservedChunks.push({ type, data });
     } else if (type === 'IDAT') {
       idatParts.push(data);
@@ -151,25 +155,88 @@ function upscaleNearestNxPng(inputBuf, scale) {
     pixels = unfilterScanlines(inflated, width, height, bpp);
   }
 
-  const outW = width * scale;
-  const outH = height * scale;
-  const outStride = outW * bpp;
-  const outRaw = Buffer.alloc(outH * (outStride + 1));
-
-  for (let y = 0; y < height; y++) {
-    const srcRow = y * width * bpp;
-    const dstRow0 = y * scale * (outStride + 1);
-    for (let sy = 0; sy < scale; sy++) {
-      outRaw[dstRow0 + sy * (outStride + 1)] = 0;
+  // Determine transparent index (for indexed PNG)
+  let transparentIdx = 0;
+  if (colorType === 3 && trnsData) {
+    for (let i = 0; i < trnsData.length; i++) {
+      if (trnsData[i] === 0) {
+        transparentIdx = i;
+        break;
+      }
     }
+  }
 
+  const isOpaque = (x, y) => {
+    const off = (y * width + x) * bpp;
+    if (colorType === 3) {
+      const idx = pixels[off];
+      if (trnsData && idx < trnsData.length) {
+        return trnsData[idx] > 0;
+      }
+      return idx !== transparentIdx;
+    }
+    if (colorType === 6) {
+      return pixels[off + 3] > 0;
+    }
+    return true;
+  };
+
+  // Compute bounding box of non-transparent pixels
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const sOff = srcRow + x * bpp;
+      if (isOpaque(x, y)) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (maxX < minX || maxY < minY) {
+    minX = 0;
+    minY = 0;
+    maxX = width - 1;
+    maxY = height - 1;
+  }
+
+  const cropW = maxX - minX + 1;
+  const cropH = maxY - minY + 1;
+  const maxDim = Math.max(cropW, cropH);
+  const scale = Math.max(1, Math.min(MAX_SCALE, Math.floor(MAX_CONTENT / maxDim)));
+
+  const scaledW = cropW * scale;
+  const scaledH = cropH * scale;
+  const padLeft = Math.floor((TARGET_SIZE - scaledW) / 2);
+  const padTop = Math.floor((TARGET_SIZE - scaledH) / 2);
+
+  const outStride = TARGET_SIZE * bpp;
+  const outRaw = Buffer.alloc(TARGET_SIZE * (outStride + 1));
+
+  // Pre-fill transparent background
+  for (let y = 0; y < TARGET_SIZE; y++) {
+    const rowOff = y * (outStride + 1);
+    outRaw[rowOff] = 0; // Filter None
+    if (colorType === 3 && transparentIdx !== 0) {
+      outRaw.fill(transparentIdx, rowOff + 1, rowOff + 1 + outStride);
+    }
+  }
+
+  for (let y = 0; y < cropH; y++) {
+    for (let x = 0; x < cropW; x++) {
+      const sOff = ((minY + y) * width + (minX + x)) * bpp;
       for (let sy = 0; sy < scale; sy++) {
-        const dRow = dstRow0 + sy * (outStride + 1) + 1 + x * scale * bpp;
+        const outY = padTop + y * scale + sy;
+        const dstRow = outY * (outStride + 1) + 1;
         for (let sx = 0; sx < scale; sx++) {
+          const outX = padLeft + x * scale + sx;
+          const dOff = dstRow + outX * bpp;
           for (let k = 0; k < bpp; k++) {
-            outRaw[dRow + sx * bpp + k] = pixels[sOff + k];
+            outRaw[dOff + k] = pixels[sOff + k];
           }
         }
       }
@@ -177,8 +244,8 @@ function upscaleNearestNxPng(inputBuf, scale) {
   }
 
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(outW, 0);
-  ihdr.writeUInt32BE(outH, 4);
+  ihdr.writeUInt32BE(TARGET_SIZE, 0);
+  ihdr.writeUInt32BE(TARGET_SIZE, 4);
   ihdr[8] = outBitDepth;
   ihdr[9] = colorType;
   ihdr[10] = 0;
@@ -206,16 +273,16 @@ if (runAll) {
   const files = fs.readdirSync(SRC_DIR).filter((f) => f.endsWith('.png'));
   let ok = 0;
   for (const file of files) {
-    const out = upscaleNearestNxPng(fs.readFileSync(path.join(SRC_DIR, file)), SCALE);
+    const out = upscaleCroppedCentered192(fs.readFileSync(path.join(SRC_DIR, file)));
     fs.writeFileSync(path.join(OUT_DIR, file), out);
     ok++;
   }
-  console.log(`Upscaled ${ok} PNGs (${SCALE}x nearest-neighbor) into ${OUT_DIR}`);
+  console.log(`Upscaled ${ok} PNGs (auto-crop + max integer scale centered in ${TARGET_SIZE}x${TARGET_SIZE}) into ${OUT_DIR}`);
 } else {
   const file = `${idArg}.png`;
   const srcPath = path.join(SRC_DIR, file);
   const outPath = path.join(OUT_DIR, file);
-  const out = upscaleNearestNxPng(fs.readFileSync(srcPath), SCALE);
+  const out = upscaleCroppedCentered192(fs.readFileSync(srcPath));
   fs.writeFileSync(outPath, out);
   console.log(`Upscaled ${srcPath} -> ${outPath} (${out.length} bytes)`);
 }
