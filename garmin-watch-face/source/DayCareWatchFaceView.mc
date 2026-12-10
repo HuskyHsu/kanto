@@ -252,12 +252,20 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         loadCachedSprite();
     }
 
+    private function getFullSpriteKey() as String {
+        var rawKey = _engine.getSpriteKey();
+        if (rawKey.length() == 0) {
+            return "";
+        }
+        return RateConfig.getSpriteBaseUrl() + rawKey + ".png";
+    }
+
     private function loadCachedSprite() as Void {
-        var desiredKey = "v2:" + _engine.getSpriteKey();
+        var desiredKey = getFullSpriteKey();
         var storedKey = Application.Storage.getValue("cachedSpriteKey");
         var storedBmp = Application.Storage.getValue("cachedSpriteBmp");
         if (
-            _engine.getSpriteKey().length() > 0 &&
+            desiredKey.length() > 0 &&
             storedKey instanceof Lang.String &&
             storedKey.equals(desiredKey) &&
             storedBmp != null
@@ -271,17 +279,14 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     }
 
     private function requestRemoteSpriteIfNeeded() as Void {
-        var rawKey = _engine.getSpriteKey();
-        if (rawKey.length() == 0) {
+        var url = getFullSpriteKey();
+        if (url.length() == 0) {
             return;
         }
-        var desiredKey = "v2:" + rawKey;
-        var baseUrl = RateConfig.getSpriteBaseUrl();
-        var url = baseUrl + rawKey + ".png";
-        Application.Storage.setValue("desiredSpriteKey", desiredKey);
+        Application.Storage.setValue("desiredSpriteKey", url);
         Application.Storage.setValue("desiredSpriteUrl", url);
 
-        if (_cachedSpriteKey.equals(desiredKey) && _cachedSpriteBmp != null) {
+        if (_cachedSpriteKey.equals(url) && _cachedSpriteBmp != null) {
             return;
         }
         try {
@@ -479,7 +484,7 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         if (
             _engine.hasLoadedPokemon() &&
             _cachedSpriteBmp != null &&
-            _cachedSpriteKey.equals("v2:" + _engine.getSpriteKey())
+            _cachedSpriteKey.equals(getFullSpriteKey())
         ) {
             var bmp = _cachedSpriteBmp as WatchUi.BitmapResource;
             var bw = bmp.getWidth();
