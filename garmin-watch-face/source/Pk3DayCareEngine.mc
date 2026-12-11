@@ -446,15 +446,15 @@ class Pk3DayCareEngine {
             var val = Application.Storage.getValue(STORAGE_KEY_BASELINE);
             if (val instanceof Dictionary) {
                 var d = val as Dictionary;
-                if (d[:exp] instanceof Number) { _baseExp = d[:exp] as Number; }
-                if (d[:lv] instanceof Number) { _baseLevel = d[:lv] as Number; }
-                if (d[:fr] instanceof Number) { _baseFriendship = d[:fr] as Number; }
-                if (d[:evs] instanceof Array && (d[:evs] as Array).size() == 6) {
-                    _baseEvs = d[:evs] as Array<Number>;
+                if (d["exp"] instanceof Number) { _baseExp = d["exp"] as Number; }
+                if (d["lv"] instanceof Number) { _baseLevel = d["lv"] as Number; }
+                if (d["fr"] instanceof Number) { _baseFriendship = d["fr"] as Number; }
+                if (d["evs"] instanceof Array && (d["evs"] as Array).size() == 6) {
+                    _baseEvs = d["evs"] as Array<Number>;
                 }
-                if (d[:pickups] instanceof Number) { _pickupCount = d[:pickups] as Number; }
-                if (d[:days] instanceof Number) { _activeDays = d[:days] as Number; }
-                if (d[:lastDay] instanceof String) { _lastActiveDay = d[:lastDay] as String; }
+                if (d["pickups"] instanceof Number) { _pickupCount = d["pickups"] as Number; }
+                if (d["days"] instanceof Number) { _activeDays = d["days"] as Number; }
+                if (d["lastDay"] instanceof String) { _lastActiveDay = d["lastDay"] as String; }
                 return;
             }
         } catch (ex) {
@@ -465,13 +465,13 @@ class Pk3DayCareEngine {
     private function saveBaseline() as Void {
         try {
             var data = {
-                :exp => _baseExp,
-                :lv => _baseLevel,
-                :fr => _baseFriendship,
-                :evs => _baseEvs,
-                :pickups => _pickupCount,
-                :days => _activeDays,
-                :lastDay => _lastActiveDay
+                "exp" => _baseExp,
+                "lv" => _baseLevel,
+                "fr" => _baseFriendship,
+                "evs" => _baseEvs,
+                "pickups" => _pickupCount,
+                "days" => _activeDays,
+                "lastDay" => _lastActiveDay
             } as Application.PropertyValueType;
             Application.Storage.setValue(STORAGE_KEY_BASELINE, data);
         } catch (ex) {

@@ -672,9 +672,9 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             return;
         }
         var pickup = _activePickup as Dictionary;
-        var itemKind = pickup[:itemKind];
-        var title = pickup[:title] as String;
-        var gainText = pickup[:gainText] as String;
+        var itemKind = pickup["itemKind"];
+        var title = pickup["title"] as String;
+        var gainText = pickup["gainText"] as String;
 
         var bubbleText = title;
         if (_pickupTick >= 4) {
@@ -720,17 +720,18 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     }
 
     private function drawPickupItemIcon(dc as Dc, x as Number, y as Number, itemKind as Object or Null) as Void {
-        if (itemKind == :vitamin) {
+        var kind = (itemKind instanceof String) ? (itemKind as String) : "oran";
+        if (kind.equals("vitamin")) {
             drawPixelGrid(dc, x, y, 2, ICON_VITAMIN, { 'W' => COL_WHITE, 'C' => COL_SKY });
-        } else if (itemKind == :rare_candy) {
+        } else if (kind.equals("rare_candy")) {
             drawPixelGrid(dc, x, y, 2, ICON_CANDY, { 'S' => COL_SKY, 'W' => COL_WHITE });
         } else {
             var berryCol = COL_ORANGE;
-            if (itemKind == :sitrus) {
+            if (kind.equals("sitrus")) {
                 berryCol = COL_YELLOW;
-            } else if (itemKind == :happiness) {
+            } else if (kind.equals("happiness")) {
                 berryCol = COL_PINK;
-            } else if (itemKind == :training) {
+            } else if (kind.equals("training")) {
                 berryCol = COL_MINT;
             }
             drawPixelGrid(dc, x, y, 2, ICON_BERRY, { 'G' => COL_MINT, 'B' => berryCol, 'W' => COL_WHITE });

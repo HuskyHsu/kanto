@@ -299,7 +299,7 @@ class ActivityMapper {
     }
 
     //! Pops and returns the oldest queued pickup event Dictionary, or null if empty.
-    //! Keys: {:type, :title, :gainText, :itemKind, :evIndex}
+    //! Keys (Strings): {"type", "title", "gainText", "itemKind", "evIndex"}
     public function popPendingPickup() as Lang.Dictionary or Null {
         var queue = getPickupQueue();
         if (queue.size() == 0) {
@@ -310,7 +310,10 @@ class ActivityMapper {
         for (var i = 1; i < queue.size(); i++) {
             nextQueue.add(queue[i]);
         }
-        Storage.setValue(KEY_PICKUP_QUEUE, nextQueue);
+        try {
+            Storage.setValue(KEY_PICKUP_QUEUE, nextQueue);
+        } catch (ex) {
+        }
         return first;
     }
 
@@ -598,12 +601,14 @@ class ActivityMapper {
         }
 
         engine.incrementPickups();
+        // NOTE: Application.Storage cannot serialize Symbols (keys or values), so the
+        // persisted pickup event uses String keys and String values only.
         enqueuePickup({
-            :type => category,
-            :title => title,
-            :gainText => gainText,
-            :itemKind => itemKind,
-            :evIndex => evIndex
+            "type" => symbolName(category),
+            "title" => title,
+            "gainText" => gainText,
+            "itemKind" => symbolName(itemKind),
+            "evIndex" => evIndex
         });
     }
 
@@ -615,10 +620,26 @@ class ActivityMapper {
         return "EV";
     }
 
+    //! Application.Storage rejects Symbols, so persisted data carries plain Strings.
+    private function symbolName(sym as Lang.Symbol) as Lang.String {
+        if (sym == :berry) { return "berry"; }
+        if (sym == :vitamin) { return "vitamin"; }
+        if (sym == :rare_candy) { return "rare_candy"; }
+        if (sym == :oran) { return "oran"; }
+        if (sym == :sitrus) { return "sitrus"; }
+        if (sym == :happiness) { return "happiness"; }
+        if (sym == :training) { return "training"; }
+        return "oran";
+    }
+
     private function enqueuePickup(evt as Lang.Dictionary) as Void {
-        var queue = getPickupQueue();
-        queue.add(evt);
-        Storage.setValue(KEY_PICKUP_QUEUE, queue);
+        try {
+            var queue = getPickupQueue();
+            queue.add(evt);
+            Storage.setValue(KEY_PICKUP_QUEUE, queue);
+        } catch (ex) {
+            // Never let a storage failure crash the watch face.
+        }
     }
 
     private function getPickupQueue() as Lang.Array<Lang.Dictionary> {
@@ -663,25 +684,25 @@ class ActivityMapper {
             var data = Storage.getValue(KEY_STATE);
             if (data instanceof Lang.Dictionary) {
                 var d = data as Lang.Dictionary;
-                if (d[:dayKey] instanceof Lang.String) { _lastDayKey = d[:dayKey] as Lang.String; }
-                if (d[:steps] instanceof Lang.Number) { _lastSteps = d[:steps] as Lang.Number; }
-                if (d[:step2k] instanceof Lang.Number) { _lastStep2k = d[:step2k] as Lang.Number; }
-                if (d[:calories] instanceof Lang.Number) { _lastCalories = d[:calories] as Lang.Number; }
-                if (d[:floors] instanceof Lang.Number) { _lastFloors = d[:floors] as Lang.Number; }
-                if (d[:modMin] instanceof Lang.Number) { _lastModMin = d[:modMin] as Lang.Number; }
-                if (d[:vigMin] instanceof Lang.Number) { _lastVigMin = d[:vigMin] as Lang.Number; }
-                if (d[:actTs] instanceof Lang.Number) { _lastActivityTimestamp = d[:actTs] as Lang.Number; }
-                if (d[:p80] instanceof Lang.Boolean) { _picked80 = d[:p80] as Lang.Boolean; }
-                if (d[:p100] instanceof Lang.Boolean) { _picked100 = d[:p100] as Lang.Boolean; }
-                if (d[:p120] instanceof Lang.Boolean) { _picked120 = d[:p120] as Lang.Boolean; }
-                if (d[:hpDone] instanceof Lang.Boolean) { _hpDoneToday = d[:hpDone] as Lang.Boolean; }
-                if (d[:spdDone] instanceof Lang.Boolean) { _spdDoneToday = d[:spdDone] as Lang.Boolean; }
-                if (d[:frInt] instanceof Lang.Boolean) { _frInteractedToday = d[:frInt] as Lang.Boolean; }
-                if (d[:speStep] instanceof Lang.Number) { _speStepEvToday = d[:speStep] as Lang.Number; }
-                if (d[:frStep] instanceof Lang.Number) { _frStepsToday = d[:frStep] as Lang.Number; }
-                if (d[:healTs] instanceof Lang.Number) { _lastHealTimestamp = d[:healTs] as Lang.Number; }
-                if (d[:evMap] instanceof Lang.Array && (d[:evMap] as Lang.Array).size() == 6) {
-                    _dailyEvMap = d[:evMap] as Lang.Array<Lang.Number>;
+                if (d["dayKey"] instanceof Lang.String) { _lastDayKey = d["dayKey"] as Lang.String; }
+                if (d["steps"] instanceof Lang.Number) { _lastSteps = d["steps"] as Lang.Number; }
+                if (d["step2k"] instanceof Lang.Number) { _lastStep2k = d["step2k"] as Lang.Number; }
+                if (d["calories"] instanceof Lang.Number) { _lastCalories = d["calories"] as Lang.Number; }
+                if (d["floors"] instanceof Lang.Number) { _lastFloors = d["floors"] as Lang.Number; }
+                if (d["modMin"] instanceof Lang.Number) { _lastModMin = d["modMin"] as Lang.Number; }
+                if (d["vigMin"] instanceof Lang.Number) { _lastVigMin = d["vigMin"] as Lang.Number; }
+                if (d["actTs"] instanceof Lang.Number) { _lastActivityTimestamp = d["actTs"] as Lang.Number; }
+                if (d["p80"] instanceof Lang.Boolean) { _picked80 = d["p80"] as Lang.Boolean; }
+                if (d["p100"] instanceof Lang.Boolean) { _picked100 = d["p100"] as Lang.Boolean; }
+                if (d["p120"] instanceof Lang.Boolean) { _picked120 = d["p120"] as Lang.Boolean; }
+                if (d["hpDone"] instanceof Lang.Boolean) { _hpDoneToday = d["hpDone"] as Lang.Boolean; }
+                if (d["spdDone"] instanceof Lang.Boolean) { _spdDoneToday = d["spdDone"] as Lang.Boolean; }
+                if (d["frInt"] instanceof Lang.Boolean) { _frInteractedToday = d["frInt"] as Lang.Boolean; }
+                if (d["speStep"] instanceof Lang.Number) { _speStepEvToday = d["speStep"] as Lang.Number; }
+                if (d["frStep"] instanceof Lang.Number) { _frStepsToday = d["frStep"] as Lang.Number; }
+                if (d["healTs"] instanceof Lang.Number) { _lastHealTimestamp = d["healTs"] as Lang.Number; }
+                if (d["evMap"] instanceof Lang.Array && (d["evMap"] as Lang.Array).size() == 6) {
+                    _dailyEvMap = d["evMap"] as Lang.Array<Lang.Number>;
                 }
             }
         } catch (ex) {
@@ -691,24 +712,24 @@ class ActivityMapper {
     private function saveState() as Void {
         try {
             var state = {
-                :dayKey => _lastDayKey,
-                :steps => _lastSteps,
-                :step2k => _lastStep2k,
-                :calories => _lastCalories,
-                :floors => _lastFloors,
-                :modMin => _lastModMin,
-                :vigMin => _lastVigMin,
-                :actTs => _lastActivityTimestamp,
-                :p80 => _picked80,
-                :p100 => _picked100,
-                :p120 => _picked120,
-                :hpDone => _hpDoneToday,
-                :spdDone => _spdDoneToday,
-                :frInt => _frInteractedToday,
-                :speStep => _speStepEvToday,
-                :frStep => _frStepsToday,
-                :healTs => _lastHealTimestamp,
-                :evMap => _dailyEvMap
+                "dayKey" => _lastDayKey,
+                "steps" => _lastSteps,
+                "step2k" => _lastStep2k,
+                "calories" => _lastCalories,
+                "floors" => _lastFloors,
+                "modMin" => _lastModMin,
+                "vigMin" => _lastVigMin,
+                "actTs" => _lastActivityTimestamp,
+                "p80" => _picked80,
+                "p100" => _picked100,
+                "p120" => _picked120,
+                "hpDone" => _hpDoneToday,
+                "spdDone" => _spdDoneToday,
+                "frInt" => _frInteractedToday,
+                "speStep" => _speStepEvToday,
+                "frStep" => _frStepsToday,
+                "healTs" => _lastHealTimestamp,
+                "evMap" => _dailyEvMap
             } as Application.PropertyValueType;
             Storage.setValue(KEY_STATE, state);
         } catch (ex) {
