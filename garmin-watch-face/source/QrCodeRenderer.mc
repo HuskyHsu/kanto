@@ -1,41 +1,83 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 
-//! Lazy-initialized 1D ByteArray bit-packed QR Code (Version 6-L, 41x41 = 211 bytes)
-//! Supports up to 134 bytes in Byte mode (tailored for 108-char Base64 .pk3 export).
+//! Lazy-initialized staged QR Code encoder & renderer (Version 6-L, 41x41).
+//! Supports up to 134 bytes in Byte mode (tailored for 108/128-char Base64 .pk3 export).
 class QrCodeRenderer {
     private const QR_SIZE = 41;
-    private const MATRIX_BYTES = 1681; // 41 * 41 byte-per-module (avoids bit-unpack Watchdog overhead)
+    private const MATRIX_BYTES = 1681;
     private const DATA_CODEWORDS = 136; // V6-L: 2 blocks * 68 data
     private const EC_CODEWORDS = 18;    // V6-L: 2 blocks * 18 EC
     private const BLOCK_DATA = 68;
 
+    private const STAGE_IDLE = 0;
+    private const STAGE_EC0 = 1;
+    private const STAGE_EC1 = 2;
+    private const STAGE_PLACE_A = 3;
+    private const STAGE_PLACE_B = 4;
+    private const STAGE_READY = 5;
+
     private var _cachedText as String or Null = null;
     private var _modules as ByteArray or Null = null;
+    private var _stage as Number = 0;
+
+    // Immutable V6-L lookup tables & function-pattern template (cached across clears)
     private var _gfExp as ByteArray or Null = null;
     private var _gfLog as ByteArray or Null = null;
+    private var _genLog as ByteArray or Null = null;
+    private var _baseMods as ByteArray or Null = null;
+    private var _baseFunc as ByteArray or Null = null;
+
+    // Incremental encoding working state
+    private var _workData as ByteArray or Null = null;
+    private var _workEc0 as ByteArray or Null = null;
+    private var _workCodewords as ByteArray or Null = null;
+    private var _workMods as ByteArray or Null = null;
+    private var _workRight as Number = 0;
+    private var _workByteIdx as Number = 0;
+    private var _workCurByte as Number = 0;
+    private var _workBitMask as Number = 0x80;
+    private var _workUp as Boolean = true;
+
     private var _labelKey as String = "";
     private var _labelBmps as Array<Graphics.BufferedBitmapReference or Null> = [null, null, null, null];
+    private var _labelWidths as Array<Number> = [0, 0, 0, 0];
+    private var _labelHeights as Array<Number> = [0, 0, 0, 0];
 
     public function initialize() {
     }
 
-    //! Free cached QR matrix when export mode is turned off.
+    //! Free cached QR matrix and working buffers when export mode is turned off.
     public function clearCache() as Void {
         _cachedText = null;
         _modules = null;
-        _gfExp = null;
-        _gfLog = null;
-        _labelKey = "";
-        _labelBmps = [null, null, null, null];
+        _stage = STAGE_IDLE;
+        _workData = null;
+        _workEc0 = null;
+        _workCodewords = null;
+        _workMods = null;
+        invalidateLabels();
     }
 
-    //! Pre-encode QR matrix in a single pass (e.g. from onSettingsChanged).
+    //! Invalidate cached BufferedBitmap labels (e.g. after background sprite cache update).
+    public function invalidateLabels() as Void {
+        _labelKey = "";
+        _labelBmps = [null, null, null, null];
+        _labelWidths = [0, 0, 0, 0];
+        _labelHeights = [0, 0, 0, 0];
+    }
+
+    //! Synchronously run all encoding stages (intended for unit tests).
     public function prepare(text as String) as Void {
         if (text.length() == 0) {
             return;
         }
-        encodeAll(text);
+        if (_cachedText == null || !_cachedText.equals(text)) {
+            resetWork(text);
+        }
+        while (_stage < STAGE_READY) {
+            stepEncode(text);
+        }
     }
 
     //! Draw centered high-contrast QR code with Pokemon summary on 416x416 screen.
@@ -54,19 +96,6 @@ class QrCodeRenderer {
                 height / 2,
                 Graphics.FONT_SMALL,
                 "No Pokemon Data",
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-            );
-            return;
-        }
-
-        encodeAll(text);
-        if (_modules == null) {
-            dc.setColor(0x4B5563, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(
-                width / 2,
-                height / 2,
-                Graphics.FONT_SMALL,
-                "QR Error",
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
             );
             return;
@@ -109,19 +138,22 @@ class QrCodeRenderer {
         }
 
         var labelKey = topLine1 + "|" + topLine2 + "|" + botLine1 + "|" + botLine2;
-        if (!_labelKey.equals(labelKey)) {
-            _labelKey = labelKey;
-            _labelBmps = [
-                makeScaledLabel(dc, topLine1, 0x111827, 78),
-                makeScaledLabel(dc, topLine2, 0x4B5563, 72),
-                makeScaledLabel(dc, botLine1, 0x374151, 70),
-                makeScaledLabel(dc, botLine2, 0x374151, 70)
-            ];
+        var labelObjs = ensureLabelBitmaps(dc, labelKey, [topLine1, topLine2, botLine1, botLine2]);
+
+        stepEncode(text);
+
+        drawScaledLabel(dc, width / 2, topLine2.length() > 0 ? 52 : 64, labelObjs[0], 78, 220);
+        if (topLine2.length() > 0) {
+            drawScaledLabel(dc, width / 2, 78, labelObjs[1], 72, 240);
         }
 
-        drawScaledLabel(dc, width / 2, topLine2.length() > 0 ? 52 : 64, _labelBmps[0], 78, 220);
-        if (topLine2.length() > 0) {
-            drawScaledLabel(dc, width / 2, 78, _labelBmps[1], 72, 240);
+        if (_stage < STAGE_READY || _modules == null) {
+            drawGeneratingProgress(dc, width / 2, height / 2, _stage);
+            if (botLine1.length() > 0) {
+                drawScaledLabel(dc, width / 2, 334, labelObjs[2], 70, 290);
+                drawScaledLabel(dc, width / 2, 360, labelObjs[3], 70, 250);
+            }
+            return;
         }
 
         // 41x41 modules * 5px = 205x205 px centered (horizontal run-length for speed)
@@ -151,34 +183,98 @@ class QrCodeRenderer {
 
         // Bottom EV stats
         if (botLine1.length() > 0) {
-            drawScaledLabel(dc, width / 2, 334, _labelBmps[2], 70, 290);
-            drawScaledLabel(dc, width / 2, 360, _labelBmps[3], 70, 250);
+            drawScaledLabel(dc, width / 2, 334, labelObjs[2], 70, 290);
+            drawScaledLabel(dc, width / 2, 360, labelObjs[3], 70, 250);
         }
     }
 
-    private function makeScaledLabel(dc as Dc, text as String, color as Number, pct as Number) as Graphics.BufferedBitmapReference or Null {
-        if (text.length() == 0) {
-            return null;
+    private function drawGeneratingProgress(dc as Dc, cx as Number, cy as Number, stage as Number) as Void {
+        dc.setColor(0x4B5563, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(
+            cx,
+            cy - 14,
+            Graphics.FONT_XTINY,
+            "Generating QR...",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+        var barW = 120;
+        var barH = 8;
+        var bx = cx - barW / 2;
+        var by = cy + 8;
+        dc.setColor(0xE5E7EB, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(bx, by, barW, barH, 4);
+        var fillW = (barW * stage) / STAGE_READY;
+        if (fillW > 0) {
+            dc.setColor(0x111827, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(bx, by, fillW, barH, 4);
         }
-        var tw = dc.getTextWidthInPixels(text, Graphics.FONT_XTINY) + 4;
-        var th = Graphics.getFontHeight(Graphics.FONT_XTINY);
-        var ref = Graphics.createBufferedBitmap({ :width => tw, :height => th });
-        var bmp = ref.get();
-        if (bmp != null) {
-            var bdc = bmp.getDc();
-            bdc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
-            bdc.clear();
-            bdc.setColor(color, Graphics.COLOR_TRANSPARENT);
-            bdc.drawText(tw / 2, th / 2, Graphics.FONT_XTINY, text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        }
-        return ref;
     }
 
-    private function drawScaledLabel(dc as Dc, cx as Number, cy as Number, ref as Graphics.BufferedBitmapReference or Null, pct as Number, maxW as Number) as Void {
-        if (ref == null) {
-            return;
+    private function ensureLabelBitmaps(
+        dc as Dc,
+        labelKey as String,
+        lines as Array<String>
+    ) as Array<Graphics.BufferedBitmap or Null> {
+        var colors = [0x111827, 0x4B5563, 0x374151, 0x374151] as Array<Number>;
+        var objs = [null, null, null, null] as Array<Graphics.BufferedBitmap or Null>;
+        if (_labelKey.equals(labelKey)) {
+            var allValid = true;
+            for (var i = 0; i < 4; i++) {
+                if (lines[i].length() == 0) {
+                    continue;
+                }
+                var ref = _labelBmps[i];
+                if (ref == null) {
+                    allValid = false;
+                    break;
+                }
+                var bmp = (ref as Graphics.BufferedBitmapReference).get() as Graphics.BufferedBitmap or Null;
+                if (
+                    bmp == null ||
+                    !bmp.isCached() ||
+                    bmp.getWidth() != _labelWidths[i] ||
+                    bmp.getHeight() != _labelHeights[i]
+                ) {
+                    allValid = false;
+                    break;
+                }
+                objs[i] = bmp;
+            }
+            if (allValid) {
+                return objs;
+            }
         }
-        var bmp = (ref as Graphics.BufferedBitmapReference).get();
+
+        _labelKey = labelKey;
+        for (var i = 0; i < 4; i++) {
+            var text = lines[i];
+            if (text.length() == 0) {
+                _labelBmps[i] = null;
+                _labelWidths[i] = 0;
+                _labelHeights[i] = 0;
+                objs[i] = null;
+                continue;
+            }
+            var tw = dc.getTextWidthInPixels(text, Graphics.FONT_XTINY) + 4;
+            var th = Graphics.getFontHeight(Graphics.FONT_XTINY);
+            var ref = Graphics.createBufferedBitmap({ :width => tw, :height => th });
+            var bmp = ref.get() as Graphics.BufferedBitmap or Null;
+            if (bmp != null) {
+                var bdc = bmp.getDc();
+                bdc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
+                bdc.clear();
+                bdc.setColor(colors[i], Graphics.COLOR_TRANSPARENT);
+                bdc.drawText(tw / 2, th / 2, Graphics.FONT_XTINY, text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
+            _labelBmps[i] = ref;
+            _labelWidths[i] = tw;
+            _labelHeights[i] = th;
+            objs[i] = bmp;
+        }
+        return objs;
+    }
+
+    private function drawScaledLabel(dc as Dc, cx as Number, cy as Number, bmp as Graphics.BufferedBitmap or Null, pct as Number, maxW as Number) as Void {
         if (bmp == null) {
             return;
         }
@@ -188,28 +284,90 @@ class QrCodeRenderer {
             sh = (sh * maxW) / sw;
             sw = maxW;
         }
-        dc.drawScaledBitmap(cx - sw / 2, cy - sh / 2, sw, sh, ref as Graphics.BufferedBitmapReference);
+        dc.drawScaledBitmap(cx - sw / 2, cy - sh / 2, sw, sh, bmp);
     }
 
-    private function encodeAll(text as String) as Void {
-        if (_cachedText != null && _cachedText.equals(text) && _modules != null) {
-            return;
-        }
+    private function resetWork(text as String) as Void {
         _cachedText = text;
         _modules = null;
+        _stage = STAGE_IDLE;
+        _workData = null;
+        _workEc0 = null;
+        _workCodewords = null;
+        _workMods = null;
+    }
 
-        var mods = new [MATRIX_BYTES]b;
-        var isFunc = new [MATRIX_BYTES]b;
-        drawFunctionPatterns(mods, isFunc);
-        ensureGfTables();
+    private function stepEncode(text as String) as Void {
+        if (_cachedText == null || !_cachedText.equals(text)) {
+            resetWork(text);
+        }
+        if (_stage == STAGE_READY && _modules != null) {
+            return;
+        }
+        if (_stage == STAGE_IDLE) {
+            ensureStaticTables();
+            _workData = buildDataCodewords(text);
+            _stage = STAGE_EC0;
+            return;
+        }
+        if (_stage == STAGE_EC0) {
+            _workEc0 = computeBlockEc(_workData as ByteArray, 0, BLOCK_DATA);
+            _stage = STAGE_EC1;
+            return;
+        }
+        if (_stage == STAGE_EC1) {
+            var data = _workData as ByteArray;
+            var ec0 = _workEc0 as ByteArray;
+            var ec1 = computeBlockEc(data, BLOCK_DATA, BLOCK_DATA);
+            _workCodewords = interleaveCodewords(data, ec0, ec1);
+            _workData = null;
+            _workEc0 = null;
+            _workMods = (_baseMods as ByteArray).slice(0, MATRIX_BYTES);
+            _workRight = QR_SIZE - 1;
+            _workByteIdx = 0;
+            var cw = _workCodewords as ByteArray;
+            _workCurByte = cw.size() > 0 ? cw[0] : 0;
+            _workBitMask = 0x80;
+            _workUp = true;
+            _stage = STAGE_PLACE_A;
+            return;
+        }
+        if (_stage == STAGE_PLACE_A) {
+            placeColumns(10);
+            _stage = (_workRight >= 1) ? STAGE_PLACE_B : STAGE_READY;
+            if (_stage == STAGE_READY) {
+                finalizeModules();
+            }
+            return;
+        }
+        if (_stage == STAGE_PLACE_B) {
+            placeColumns(10);
+            if (_workRight < 1) {
+                finalizeModules();
+                _stage = STAGE_READY;
+            }
+        }
+    }
 
-        var codewords = buildCodewords(text);
-        var totalBits = codewords.size() * 8;
-        var right = QR_SIZE - 1;
-        var bitIdx = 0;
-        var up = true;
+    private function finalizeModules() as Void {
+        _modules = _workMods;
+        _workMods = null;
+        _workCodewords = null;
+    }
 
-        while (right >= 1) {
+    private function placeColumns(maxPairs as Number) as Void {
+        var mods = _workMods as ByteArray;
+        var isFunc = _baseFunc as ByteArray;
+        var codewords = _workCodewords as ByteArray;
+        var totalBytes = codewords.size();
+        var right = _workRight;
+        var byteIdx = _workByteIdx;
+        var curByte = _workCurByte;
+        var bitMask = _workBitMask;
+        var up = _workUp;
+        var pairsDone = 0;
+
+        while (right >= 1 && pairsDone < maxPairs) {
             if (right == 6) {
                 right = 5;
             }
@@ -220,24 +378,32 @@ class QrCodeRenderer {
                     var x = right - j;
                     var idx = rowOff + x;
                     if (isFunc[idx] == 0) {
-                        var dark = false;
-                        if (bitIdx < totalBits) {
-                            dark = ((codewords[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1) == 1;
-                            bitIdx++;
+                        var dark = (curByte & bitMask) != 0;
+                        bitMask >>= 1;
+                        if (bitMask == 0) {
+                            bitMask = 0x80;
+                            byteIdx++;
+                            curByte = (byteIdx < totalBytes) ? codewords[byteIdx] : 0;
                         }
                         if (((x + y) & 1) == 0) {
                             dark = !dark;
                         }
-                        mods[idx] = dark ? 1 : 0;
+                        if (dark) {
+                            mods[idx] = 1;
+                        }
                     }
                 }
             }
             up = !up;
             right -= 2;
+            pairsDone++;
         }
 
-        writeFormatInfo(mods, isFunc, 0);
-        _modules = mods;
+        _workRight = right;
+        _workByteIdx = byteIdx;
+        _workCurByte = curByte;
+        _workBitMask = bitMask;
+        _workUp = up;
     }
 
     private function setMod(mods as ByteArray, isFunc as ByteArray, x as Number, y as Number, dark as Boolean, markFunc as Boolean) as Void {
@@ -346,46 +512,65 @@ class QrCodeRenderer {
         }
     }
 
-    private function ensureGfTables() as Void {
-        if (_gfExp != null && _gfLog != null) {
-            return;
-        }
-        var expTbl = new [512]b;
-        var logTbl = new [256]b;
-        var x = 1;
-        for (var i = 0; i < 255; i++) {
-            expTbl[i] = x & 0xFF;
-            expTbl[i + 255] = x & 0xFF;
-            logTbl[x & 0xFF] = i & 0xFF;
-            x <<= 1;
-            if ((x & 0x100) != 0) {
-                x ^= 0x11D;
+    private function ensureStaticTables() as Void {
+        if (_gfExp == null || _gfLog == null || _genLog == null) {
+            var expTbl = new [512]b;
+            var logTbl = new [256]b;
+            var x = 1;
+            for (var i = 0; i < 255; i++) {
+                expTbl[i] = x & 0xFF;
+                expTbl[i + 255] = x & 0xFF;
+                logTbl[x & 0xFF] = i & 0xFF;
+                x <<= 1;
+                if ((x & 0x100) != 0) {
+                    x ^= 0x11D;
+                }
             }
+            // Hardcoded V6-L Reed-Solomon generator polynomial for EC_CODEWORDS = 18
+            var gen = [239, 251, 183, 113, 149, 175, 199, 215, 240, 220, 73, 82, 173, 75, 32, 67, 217, 146]b;
+            var genLog = new [EC_CODEWORDS]b;
+            for (var i = 0; i < EC_CODEWORDS; i++) {
+                genLog[i] = logTbl[gen[i]];
+            }
+            _gfExp = expTbl;
+            _gfLog = logTbl;
+            _genLog = genLog;
         }
-        _gfExp = expTbl;
-        _gfLog = logTbl;
+        if (_baseMods == null || _baseFunc == null) {
+            var mods = new [MATRIX_BYTES]b;
+            var isFunc = new [MATRIX_BYTES]b;
+            drawFunctionPatterns(mods, isFunc);
+            writeFormatInfo(mods, isFunc, 0);
+            _baseMods = mods;
+            _baseFunc = isFunc;
+        }
     }
 
-    private function computeBlockEc(data as ByteArray, start as Number, len as Number, gen as ByteArray) as ByteArray {
-        ensureGfTables();
+    private function computeBlockEc(data as ByteArray, start as Number, len as Number) as ByteArray {
         var logTbl = _gfLog as ByteArray;
         var expTbl = _gfExp as ByteArray;
+        var genLog = _genLog as ByteArray;
+        var genLast = genLog[EC_CODEWORDS - 1];
         var rem = new [EC_CODEWORDS]b;
         for (var i = 0; i < len; i++) {
-            var factor = (data[start + i] ^ rem[0]) & 0xFF;
-            var logF = factor != 0 ? logTbl[factor] : 0;
-            for (var j = 0; j < EC_CODEWORDS - 1; j++) {
-                var g = gen[j];
-                var prod = (factor != 0 && g != 0) ? expTbl[logF + logTbl[g]] : 0;
-                rem[j] = (rem[j + 1] ^ prod) & 0xFF;
+            var factor = data[start + i] ^ rem[0];
+            if (factor == 0) {
+                for (var j = 0; j < EC_CODEWORDS - 1; j++) {
+                    rem[j] = rem[j + 1];
+                }
+                rem[EC_CODEWORDS - 1] = 0;
+            } else {
+                var logF = logTbl[factor];
+                for (var j = 0; j < EC_CODEWORDS - 1; j++) {
+                    rem[j] = rem[j + 1] ^ expTbl[logF + genLog[j]];
+                }
+                rem[EC_CODEWORDS - 1] = expTbl[logF + genLast];
             }
-            var gLast = gen[EC_CODEWORDS - 1];
-            rem[EC_CODEWORDS - 1] = (factor != 0 && gLast != 0) ? expTbl[logF + logTbl[gLast]] : 0;
         }
         return rem;
     }
 
-    private function buildCodewords(text as String) as ByteArray {
+    private function buildDataCodewords(text as String) as ByteArray {
         var utf8 = text.toUtf8Array();
         var len = utf8.size();
         if (len > 134) {
@@ -398,8 +583,8 @@ class QrCodeRenderer {
         data[1] = ((len & 0x0F) << 4) & 0xFF;
         for (var i = 0; i < len; i++) {
             var b = utf8[i] & 0xFF;
-            data[1 + i] = (data[1 + i] | (b >> 4)) & 0xFF;
-            data[2 + i] = ((b & 0x0F) << 4) & 0xFF;
+            data[1 + i] = data[1 + i] | (b >> 4);
+            data[2 + i] = (b & 0x0F) << 4;
         }
 
         // Pad remaining codewords with 0xEC, 0x11
@@ -410,12 +595,10 @@ class QrCodeRenderer {
             padToggle = !padToggle;
             byteIdx++;
         }
+        return data;
+    }
 
-        // Hardcoded V6-L Reed-Solomon generator polynomial for EC_CODEWORDS = 18
-        var gen = [239, 251, 183, 113, 149, 175, 199, 215, 240, 220, 73, 82, 173, 75, 32, 67, 217, 146]b;
-        var ec0 = computeBlockEc(data, 0, BLOCK_DATA, gen);
-        var ec1 = computeBlockEc(data, BLOCK_DATA, BLOCK_DATA, gen);
-
+    private function interleaveCodewords(data as ByteArray, ec0 as ByteArray, ec1 as ByteArray) as ByteArray {
         // Interleave into 172 total codewords
         var all = new [DATA_CODEWORDS + EC_CODEWORDS * 2]b;
         var outIdx = 0;

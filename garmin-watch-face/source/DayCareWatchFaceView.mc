@@ -53,6 +53,8 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     private var _cachedSpriteBmp as WatchUi.BitmapResource or Graphics.BitmapReference or Null = null;
     private var _cachedTimeStr as String = "";
     private var _clockBmp as Graphics.BufferedBitmapReference or Null = null;
+    private var _clockBmpW as Number = 0;
+    private var _clockBmpH as Number = 0;
 
     // 28x28 Evolution Sparkle pixel art (M=mint, G=gold, W=white)
     private const EVO_SPARKLE = [
@@ -201,6 +203,7 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
 
     public function onShow() as Void {
         _isAwake = true;
+        loadCachedSprite();
         _mapper.syncActivity(_engine);
     }
 
@@ -219,10 +222,6 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         if (!RateConfig.isExportQrEnabled()) {
             _frozenQrPayload = "";
             _qrRenderer.clearCache();
-        } else if (_engine.hasLoadedPokemon() && _frozenQrPayload.length() == 0) {
-            _mapper.syncActivity(_engine);
-            _frozenQrPayload = _engine.exportWithReportBase64();
-            _qrRenderer.prepare(_frozenQrPayload);
         }
         loadCachedSprite();
         requestRemoteSpriteIfNeeded();
@@ -230,7 +229,16 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     }
 
     public function onSpriteCacheUpdated() as Void {
+        invalidateClockBitmap();
+        _qrRenderer.invalidateLabels();
         loadCachedSprite();
+    }
+
+    private function invalidateClockBitmap() as Void {
+        _clockBmp = null;
+        _clockBmpW = 0;
+        _clockBmpH = 0;
+        _cachedTimeStr = "";
     }
 
     private function getSpriteUrl() as String {
@@ -250,6 +258,8 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     }
 
     private function loadCachedSprite() as Void {
+        var prevKey = _cachedSpriteKey;
+        var hadBmp = (_cachedSpriteBmp != null);
         var desiredKey = getFullSpriteKey();
         var storedKey = Application.Storage.getValue("cachedSpriteKey");
         var storedBmp = Application.Storage.getValue("cachedSpriteBmp");
@@ -264,6 +274,10 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         } else {
             _cachedSpriteKey = "";
             _cachedSpriteBmp = null;
+        }
+        if (!prevKey.equals(_cachedSpriteKey) || (!hadBmp && _cachedSpriteBmp != null)) {
+            invalidateClockBitmap();
+            _qrRenderer.invalidateLabels();
         }
     }
 
@@ -413,14 +427,28 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         var hourStr = hour.format("%02d");
         var minStr = clockTime.min.format("%02d");
         var timeStr = hourStr + ":" + minStr;
-        if (!_cachedTimeStr.equals(timeStr) || _clockBmp == null) {
+        var bmpObj = null as Graphics.BufferedBitmap or Null;
+        if (_cachedTimeStr.equals(timeStr) && _clockBmp != null) {
+            var cached = (_clockBmp as Graphics.BufferedBitmapReference).get() as Graphics.BufferedBitmap or Null;
+            if (
+                cached != null &&
+                cached.isCached() &&
+                cached.getWidth() == _clockBmpW &&
+                cached.getHeight() == _clockBmpH
+            ) {
+                bmpObj = cached;
+            } else {
+                invalidateClockBitmap();
+            }
+        }
+        if (bmpObj == null) {
             var hourW = dc.getTextWidthInPixels(hourStr, Graphics.FONT_NUMBER_HOT);
             var minW = dc.getTextWidthInPixels(minStr, Graphics.FONT_NUMBER_HOT);
             var halfW = hourW > minW ? hourW : minW;
             var bw = halfW * 2 + 40;
             var bh = Graphics.getFontHeight(Graphics.FONT_NUMBER_HOT);
             var ref = Graphics.createBufferedBitmap({ :width => bw, :height => bh });
-            var bmp = ref.get();
+            var bmp = ref.get() as Graphics.BufferedBitmap or Null;
             if (bmp != null) {
                 var bdc = bmp.getDc();
                 bdc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
@@ -445,17 +473,17 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
                 // Centered, vertically balanced colon dots
                 bdc.fillRoundedRectangle(cx - 4, cy - 22, 9, 12, 3);
                 bdc.fillRoundedRectangle(cx - 4, cy + 8, 9, 12, 3);
+                bmpObj = bmp;
             }
             _clockBmp = ref;
+            _clockBmpW = bw;
+            _clockBmpH = bh;
             _cachedTimeStr = timeStr;
         }
-        if (_clockBmp != null) {
-            var bmpObj = (_clockBmp as Graphics.BufferedBitmapReference).get();
-            if (bmpObj != null) {
-                var sw = (bmpObj.getWidth() * 9) / 10;
-                var sh = (bmpObj.getHeight() * 9) / 10;
-                dc.drawScaledBitmap(CENTER_X - sw / 2, 86 - sh / 2, sw, sh, _clockBmp as Graphics.BufferedBitmapReference);
-            }
+        if (bmpObj != null) {
+            var sw = (bmpObj.getWidth() * 9) / 10;
+            var sh = (bmpObj.getHeight() * 9) / 10;
+            dc.drawScaledBitmap(CENTER_X - sw / 2, 86 - sh / 2, sw, sh, bmpObj);
         }
     }
 
@@ -529,7 +557,7 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             _cachedSpriteBmp != null &&
             _cachedSpriteKey.equals(getFullSpriteKey())
         ) {
-            var bmp = _cachedSpriteBmp as WatchUi.BitmapResource;
+            var bmp = _cachedSpriteBmp as WatchUi.BitmapResource or Graphics.BitmapReference;
             var bw = bmp.getWidth();
             var bh = bmp.getHeight();
             if (bw >= 120 && bw <= 192) {
