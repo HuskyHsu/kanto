@@ -142,6 +142,7 @@ class ActivityMapper {
             saveState();
             return;
         }
+        engine.recordActiveDay(todayKey);
 
         var expMult = RateConfig.getExpMultiplier();
         var evMult = RateConfig.getEvMultiplier();
@@ -596,6 +597,7 @@ class ActivityMapper {
             }
         }
 
+        engine.incrementPickups();
         enqueuePickup({
             :type => category,
             :title => title,

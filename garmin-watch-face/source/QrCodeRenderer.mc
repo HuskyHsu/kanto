@@ -14,31 +14,28 @@ class QrCodeRenderer {
     private var _modules as ByteArray or Null = null;
     private var _gfExp as ByteArray or Null = null;
     private var _gfLog as ByteArray or Null = null;
-    private var _stage as Number = 0; // 0=idle, 1=codewords, 2=placing, 3=ready
-    private var _workMods as ByteArray or Null = null;
-    private var _workIsFunc as ByteArray or Null = null;
-    private var _workCodewords as ByteArray or Null = null;
-    private var _workRight as Number = 0;
-    private var _workBitIdx as Number = 0;
-    private var _workUp as Boolean = true;
     private var _labelKey as String = "";
     private var _labelBmps as Array<Graphics.BufferedBitmapReference or Null> = [null, null, null, null];
 
     public function initialize() {
     }
 
-    //! Free cached QR matrix when export mode is off or watch enters sleep.
+    //! Free cached QR matrix when export mode is turned off.
     public function clearCache() as Void {
         _cachedText = null;
         _modules = null;
         _gfExp = null;
         _gfLog = null;
-        _stage = 0;
-        _workMods = null;
-        _workIsFunc = null;
-        _workCodewords = null;
         _labelKey = "";
         _labelBmps = [null, null, null, null];
+    }
+
+    //! Pre-encode QR matrix in a single pass (e.g. from onSettingsChanged).
+    public function prepare(text as String) as Void {
+        if (text.length() == 0) {
+            return;
+        }
+        encodeAll(text);
     }
 
     //! Draw centered high-contrast QR code with Pokemon summary on 416x416 screen.
@@ -62,20 +59,20 @@ class QrCodeRenderer {
             return;
         }
 
-        stepEncode(text);
-        if (_stage != 3 || _modules == null) {
+        encodeAll(text);
+        if (_modules == null) {
             dc.setColor(0x4B5563, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 width / 2,
                 height / 2,
                 Graphics.FONT_SMALL,
-                "Generating QR...",
+                "QR Error",
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
             );
             return;
         }
 
-        // Top summary: #ID Name · Lv.XX & EXP · Friendship
+        // Top summary: #ID Name · Lv.before->after & +EXP/+FR/Days/Pickups
         var topLine1 = "Export .pk3";
         var topLine2 = "";
         var botLine1 = "";
@@ -84,15 +81,31 @@ class QrCodeRenderer {
         if (engine != null && engine.hasLoadedPokemon()) {
             var spName = engine.getSpeciesName();
             var idPrefix = "#" + engine.getNationalId().toString();
-            if (spName.length() > 0) {
-                topLine1 = idPrefix + " " + spName + " - Lv." + engine.getLevel().toString();
-            } else {
-                topLine1 = idPrefix + " - Lv." + engine.getLevel().toString();
-            }
-            topLine2 = "EXP " + engine.getExp().toString() + " - Fr " + engine.getFriendship().toString();
+            var summary = engine.getGrowthSummary();
+            var beforeLv = summary[:beforeLevel] as Number;
+            var afterLv = summary[:afterLevel] as Number;
+            var lvText = (afterLv > beforeLv)
+                ? ("Lv." + beforeLv.toString() + "->" + afterLv.toString())
+                : ("Lv." + afterLv.toString());
 
-            botLine1 = "HP " + engine.getEv(0).toString() + "  ATK " + engine.getEv(1).toString() + "  DEF " + engine.getEv(2).toString();
-            botLine2 = "SPA " + engine.getEv(3).toString() + "  SPD " + engine.getEv(4).toString() + "  SPE " + engine.getEv(5).toString();
+            if (spName.length() > 0) {
+                topLine1 = idPrefix + " " + spName + " - " + lvText;
+            } else {
+                topLine1 = idPrefix + " - " + lvText;
+            }
+
+            var expDelta = summary[:expDelta] as Number;
+            var frDelta = summary[:friendshipDelta] as Number;
+            var days = summary[:days] as Number;
+            var pickups = summary[:pickups] as Number;
+            topLine2 = "EXP +" + expDelta.toString() +
+                       "  FR +" + frDelta.toString() +
+                       "  " + days.toString() + "d  " +
+                       pickups.toString() + "pkt";
+
+            var evDeltas = summary[:evDeltas] as Array<Number>;
+            botLine1 = "HP +" + evDeltas[0].toString() + "  ATK +" + evDeltas[1].toString() + "  DEF +" + evDeltas[2].toString();
+            botLine2 = "SPA +" + evDeltas[3].toString() + "  SPD +" + evDeltas[4].toString() + "  SPE +" + evDeltas[5].toString();
         }
 
         var labelKey = topLine1 + "|" + topLine2 + "|" + botLine1 + "|" + botLine2;
@@ -178,75 +191,53 @@ class QrCodeRenderer {
         dc.drawScaledBitmap(cx - sw / 2, cy - sh / 2, sw, sh, ref as Graphics.BufferedBitmapReference);
     }
 
-    private function stepEncode(text as String) as Void {
-        if (_cachedText == null || !_cachedText.equals(text)) {
-            _cachedText = text;
-            _modules = null;
-            _stage = 0;
-        }
-        if (_stage == 3 && _modules != null) {
+    private function encodeAll(text as String) as Void {
+        if (_cachedText != null && _cachedText.equals(text) && _modules != null) {
             return;
         }
-        if (_stage == 0) {
-            _workMods = new [MATRIX_BYTES]b;
-            _workIsFunc = new [MATRIX_BYTES]b;
-            drawFunctionPatterns(_workMods as ByteArray, _workIsFunc as ByteArray);
-            ensureGfTables();
-            _stage = 1;
-            return;
-        }
-        if (_stage == 1) {
-            _workCodewords = buildCodewords(text);
-            _workRight = QR_SIZE - 1;
-            _workBitIdx = 0;
-            _workUp = true;
-            _stage = 2;
-            return;
-        }
-        if (_stage == 2) {
-            var mods = _workMods as ByteArray;
-            var isFunc = _workIsFunc as ByteArray;
-            var codewords = _workCodewords as ByteArray;
-            var totalBits = codewords.size() * 8;
-            var colsDone = 0;
+        _cachedText = text;
+        _modules = null;
 
-            while (_workRight >= 1 && colsDone < 7) {
-                if (_workRight == 6) {
-                    _workRight = 5;
-                }
-                for (var vert = 0; vert < QR_SIZE; vert++) {
-                    var y = _workUp ? (QR_SIZE - 1 - vert) : vert;
-                    var rowOff = y * QR_SIZE;
-                    for (var j = 0; j < 2; j++) {
-                        var x = _workRight - j;
-                        var idx = rowOff + x;
-                        if (isFunc[idx] == 0) {
-                            var dark = false;
-                            if (_workBitIdx < totalBits) {
-                                dark = ((codewords[_workBitIdx >> 3] >> (7 - (_workBitIdx & 7))) & 1) == 1;
-                                _workBitIdx++;
-                            }
-                            if (((x + y) & 1) == 0) {
-                                dark = !dark;
-                            }
-                            mods[idx] = dark ? 1 : 0;
+        var mods = new [MATRIX_BYTES]b;
+        var isFunc = new [MATRIX_BYTES]b;
+        drawFunctionPatterns(mods, isFunc);
+        ensureGfTables();
+
+        var codewords = buildCodewords(text);
+        var totalBits = codewords.size() * 8;
+        var right = QR_SIZE - 1;
+        var bitIdx = 0;
+        var up = true;
+
+        while (right >= 1) {
+            if (right == 6) {
+                right = 5;
+            }
+            for (var vert = 0; vert < QR_SIZE; vert++) {
+                var y = up ? (QR_SIZE - 1 - vert) : vert;
+                var rowOff = y * QR_SIZE;
+                for (var j = 0; j < 2; j++) {
+                    var x = right - j;
+                    var idx = rowOff + x;
+                    if (isFunc[idx] == 0) {
+                        var dark = false;
+                        if (bitIdx < totalBits) {
+                            dark = ((codewords[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1) == 1;
+                            bitIdx++;
                         }
+                        if (((x + y) & 1) == 0) {
+                            dark = !dark;
+                        }
+                        mods[idx] = dark ? 1 : 0;
                     }
                 }
-                _workUp = !_workUp;
-                _workRight -= 2;
-                colsDone++;
             }
-
-            if (_workRight < 1) {
-                writeFormatInfo(mods, isFunc, 0);
-                _modules = mods;
-                _workMods = null;
-                _workIsFunc = null;
-                _workCodewords = null;
-                _stage = 3;
-            }
+            up = !up;
+            right -= 2;
         }
+
+        writeFormatInfo(mods, isFunc, 0);
+        _modules = mods;
     }
 
     private function setMod(mods as ByteArray, isFunc as ByteArray, x as Number, y as Number, dark as Boolean, markFunc as Boolean) as Void {

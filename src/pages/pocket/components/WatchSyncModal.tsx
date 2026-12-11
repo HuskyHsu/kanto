@@ -1,11 +1,8 @@
 import { useLanguage } from '@/contexts/LanguageContext';
 import {
   computeDayCareReport,
-  createDayCareSnapshot,
-  loadDayCareSnapshot,
   packDayCarePayload,
   readFriendshipFromDoc,
-  saveDayCareSnapshot,
   unpackWatchExport,
 } from '@/lib/pk3/speciesBundle';
 import { fetchPokemonDetail } from '@/services/pokemonService';
@@ -52,7 +49,6 @@ export function WatchSyncModal({
   // Send state
   const [detail, setDetail] = useState<DetailedPokemon | null>(null);
   const [copied, setCopied] = useState(false);
-  const [snapshotSaved, setSnapshotSaved] = useState(false);
 
   // Return state
   const [returnInput, setReturnInput] = useState('');
@@ -75,7 +71,6 @@ export function WatchSyncModal({
     }
     let cancelled = false;
     setCopied(false);
-    setSnapshotSaved(false);
 
     const { nationalId } = selectedCandidate.doc.readOnly;
     fetchPokemonDetail(String(nationalId))
@@ -115,23 +110,16 @@ export function WatchSyncModal({
     } catch {
       // Clipboard fallback ignored
     }
-    const name = getSpeciesName(
-      selectedCandidate.doc.readOnly.nationalId,
-      selectedCandidate.doc.readOnly.nickname,
-    );
-    saveDayCareSnapshot(createDayCareSnapshot(selectedCandidate.doc, name));
-    setSnapshotSaved(true);
   };
 
-  // Parse Watch Export (108-char Base64)
+  // Parse Watch Export (128-char Base64 with growth trailer, or legacy 108-char)
   const parsedReturn = useMemo(() => {
     const trimmed = returnInput.trim();
     if (!trimmed) return { status: 'empty' as const };
     try {
-      const { bytes80, doc } = unpackWatchExport(trimmed);
-      const snapshot = loadDayCareSnapshot(doc.readOnly.pid, doc.readOnly.otid);
-      const report = computeDayCareReport(snapshot, doc);
-      return { status: 'ok' as const, bytes80, doc, snapshot, report };
+      const { bytes80, doc, trailer } = unpackWatchExport(trimmed);
+      const report = computeDayCareReport(trailer, doc);
+      return { status: 'ok' as const, bytes80, doc, report };
     } catch (err) {
       return {
         status: 'error' as const,
@@ -310,11 +298,9 @@ export function WatchSyncModal({
                     onClick={(e) => e.currentTarget.select()}
                     className='w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 font-mono text-[11px] leading-relaxed text-slate-700 focus:border-[#0d9488] focus:outline-none'
                   />
-                  <div className='flex flex-wrap items-center justify-between gap-2'>
+                  <div className='flex flex-wrap items-center justify-end gap-2'>
                     <span className='text-[11px] text-slate-500'>
-                      {snapshotSaved
-                        ? '已記錄寄放前快照，領回時將自動計算成長結算報告。'
-                        : '複製時會自動於瀏覽器記錄寄放前快照。'}
+                      寄放基準由手錶自動記錄，領回時會顯示成長結算。
                     </span>
                     <button
                       type='button'
@@ -323,7 +309,7 @@ export function WatchSyncModal({
                       className='inline-flex items-center gap-1.5 rounded-lg bg-[#0d9488] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0f766e] disabled:opacity-50'
                     >
                       {copied ? <Check className='h-3.5 w-3.5' /> : <Copy className='h-3.5 w-3.5' />}
-                      {copied ? '已複製並儲存快照' : '複製 Base64 並儲存快照'}
+                      {copied ? '已複製' : '複製 Base64'}
                     </button>
                   </div>
                 </div>
@@ -334,7 +320,7 @@ export function WatchSyncModal({
               <div className='space-y-2'>
                 <div className='flex items-center justify-between'>
                   <label className='text-xs font-bold text-slate-700'>
-                    貼入手錶 QR Code 掃描出的 108 字元 Base64
+                    貼入手錶 QR Code 掃描出的 Base64（128 字元，舊版 108 字元亦可）
                   </label>
                   <button
                     type='button'
@@ -352,7 +338,7 @@ export function WatchSyncModal({
                     setAppliedSuccess(false);
                   }}
                   rows={3}
-                  placeholder='貼上 108 字元 Base64 字串...'
+                  placeholder='貼上手錶 QR Code 掃描出的 Base64 字串...'
                   className='w-full rounded-lg border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-800 focus:border-[#0d9488] focus:outline-none'
                 />
               </div>
@@ -375,9 +361,22 @@ export function WatchSyncModal({
                         parsedReturn.doc.readOnly.nationalId,
                         parsedReturn.doc.readOnly.nickname,
                       )}
-                      {parsedReturn.report.hasSnapshot ? '（已比對寄放快照）' : '（無寄放快照，顯示目前數值）'}
+                      {parsedReturn.report.hasReport
+                        ? '（手錶結算報告）'
+                        : '（舊版匯出，無結算資料，顯示目前數值）'}
                     </span>
                   </div>
+
+                  {parsedReturn.report.hasReport && (
+                    <div className='flex flex-wrap gap-2 text-[11px] font-semibold text-emerald-800'>
+                      <span className='rounded-full bg-white px-2.5 py-1 ring-1 ring-emerald-200'>
+                        培育 {parsedReturn.report.days} 天
+                      </span>
+                      <span className='rounded-full bg-white px-2.5 py-1 ring-1 ring-emerald-200'>
+                        拾荒吃了 {parsedReturn.report.pickups} 個道具
+                      </span>
+                    </div>
+                  )}
 
                   <div className='grid grid-cols-3 gap-2 text-xs'>
                     <div className='rounded-lg border border-emerald-200 bg-white p-2.5'>

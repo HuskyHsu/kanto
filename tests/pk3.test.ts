@@ -13,11 +13,13 @@ import {
   base64ToBytes,
   bytesToBase64,
   computeDayCareReport,
-  createDayCareSnapshot,
   decodeNibbleRle,
+  decodeReportTrailer,
   encodeNibbleRle,
+  encodeReportTrailer,
   packDayCarePayload,
   quantizeSpriteTo16Colors,
+  REPORT_TRAILER_LENGTH,
   unpackWatchExport,
 } from '../src/lib/pk3/speciesBundle.ts';
 
@@ -327,18 +329,12 @@ test('packDayCarePayload and unpackWatchExport roundtrip with Mini Bundle v2 bin
   assert.equal(watchExportB64.length, 108);
   const unpacked = unpackWatchExport(watchExportB64);
   assert.equal(unpacked.doc.readOnly.nationalId, 4);
+  assert.equal(unpacked.trailer, null);
 
-  const snap = createDayCareSnapshot(doc, '小火龍');
-  const afterBytes = serializePk3(doc, {
-    ...doc.editable,
-    evs: { ...doc.editable.evs, spe: 24, atk: 12 },
-  });
-  const afterDoc = parsePk3(afterBytes);
-  const report = computeDayCareReport(snap, afterDoc);
-  assert.equal(report.hasSnapshot, true);
-  assert.equal(report.evDeltas.spe, 24);
-  assert.equal(report.evDeltas.atk, 12);
-  assert.equal(report.totalEvDelta, 36);
+  // Legacy export has no trailer: report shows current values only
+  const legacyReport = computeDayCareReport(unpacked.trailer, unpacked.doc);
+  assert.equal(legacyReport.hasReport, false);
+  assert.equal(legacyReport.totalEvDelta, 0);
 
   // Compact remote-sprite mode (no inline 24x24 pixels -> 2B nationalId)
   const compactB64 = packDayCarePayload({
@@ -392,4 +388,58 @@ test('packDayCarePayload permutes unencrypted GAEM .pk3 into PID % 24 encrypted 
   assert.equal(reparsed.readOnly.nationalId, 63);
   assert.equal(reparsed.readOnly.exp, 560);
   assert.equal(reparsed.readOnly.level, 10);
+});
+
+test('watch export growth trailer roundtrips and rebuilds the before/after report', () => {
+  const raw = buildPresetPk3('charmander');
+  const before = parsePk3(raw);
+  const afterBytes = serializePk3(before, {
+    ...before.editable,
+    evs: { ...before.editable.evs, spe: 24, atk: 12 },
+  });
+
+  const trailer = {
+    expDelta: 100,
+    friendshipDelta: 7,
+    evDeltas: { hp: 0, atk: 12, def: 0, spa: 0, spd: 0, spe: 24 },
+    pickups: 3,
+    days: 5,
+  };
+  const encoded = encodeReportTrailer(trailer);
+  assert.equal(encoded.length, REPORT_TRAILER_LENGTH);
+  assert.deepEqual(decodeReportTrailer(encoded), trailer);
+
+  // 80B pk3 + 14B trailer = 94B -> 128-char Base64 (fits QR V6-L byte mode)
+  const withTrailer = new Uint8Array(afterBytes.length + encoded.length);
+  withTrailer.set(afterBytes, 0);
+  withTrailer.set(encoded, afterBytes.length);
+  const b64 = bytesToBase64(withTrailer);
+  assert.equal(b64.length, 128);
+
+  const unpacked = unpackWatchExport(b64);
+  assert.deepEqual(unpacked.trailer, trailer);
+  const report = computeDayCareReport(unpacked.trailer, unpacked.doc);
+  assert.equal(report.hasReport, true);
+  assert.equal(report.expDelta, 100);
+  assert.equal(report.beforeExp, unpacked.doc.readOnly.exp - 100);
+  assert.equal(report.totalEvDelta, 36);
+  assert.equal(report.beforeEvs.spe, unpacked.doc.editable.evs.spe - 24);
+  assert.equal(report.pickups, 3);
+  assert.equal(report.days, 5);
+
+  // 24-bit EXP delta range survives the little-endian round trip
+  const big = encodeReportTrailer({ ...trailer, expDelta: 0xabcdef });
+  assert.equal(decodeReportTrailer(big)!.expDelta, 0xabcdef);
+
+  // Saturating byte fields never overflow the fixed layout
+  const saturated = encodeReportTrailer({ ...trailer, pickups: 999, days: 400, friendshipDelta: 300 });
+  assert.equal(saturated.length, REPORT_TRAILER_LENGTH);
+  assert.equal(decodeReportTrailer(saturated)!.pickups, 255);
+  assert.equal(decodeReportTrailer(saturated)!.days, 255);
+  assert.equal(decodeReportTrailer(saturated)!.friendshipDelta, 255);
+
+  // Corrupt header is rejected rather than silently shown as a report
+  const bad = withTrailer.slice();
+  bad[80] = 0x00;
+  assert.throws(() => unpackWatchExport(bytesToBase64(bad)));
 });

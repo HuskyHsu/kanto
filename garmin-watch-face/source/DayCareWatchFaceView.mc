@@ -45,6 +45,7 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     private var _pokeballBmp as WatchUi.BitmapResource or Graphics.BitmapReference or Null;
 
     private var _isAwake as Boolean = true;
+    private var _frozenQrPayload as String = "";
     private var _pickupTick as Number = 0;
     private var _syncTick as Number = 0;
     private var _activePickup as Dictionary or Null = null;
@@ -210,10 +211,18 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     public function onSettingsChanged() as Void {
         var b64 = RateConfig.getBundleBase64();
         if (b64.length() > 0) {
-            _engine.importBundleIfChanged(b64);
+            if (_engine.importBundleIfChanged(b64)) {
+                _frozenQrPayload = "";
+                _qrRenderer.clearCache();
+            }
         }
         if (!RateConfig.isExportQrEnabled()) {
+            _frozenQrPayload = "";
             _qrRenderer.clearCache();
+        } else if (_engine.hasLoadedPokemon() && _frozenQrPayload.length() == 0) {
+            _mapper.syncActivity(_engine);
+            _frozenQrPayload = _engine.exportWithReportBase64();
+            _qrRenderer.prepare(_frozenQrPayload);
         }
         loadCachedSprite();
         requestRemoteSpriteIfNeeded();
@@ -281,21 +290,27 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         }
     }
 
-    //! Pure black OLED sleep mode (0% lit pixels).
+    //! Pure black OLED sleep mode (0% lit pixels). Preserves QR cache while export mode is active.
     public function onEnterSleep() as Void {
         _isAwake = false;
         _activePickup = null;
-        _qrRenderer.clearCache();
+        _pickupTick = 0;
+        if (!RateConfig.isExportQrEnabled()) {
+            _frozenQrPayload = "";
+            _qrRenderer.clearCache();
+        }
         WatchUi.requestUpdate();
     }
 
-    //! Wake up: sync activity and start 3-stage pickup animation if queued.
+    //! Wake up: sync activity (unless frozen in QR export mode) and trigger pickup animation if queued.
     public function onExitSleep() as Void {
         _isAwake = true;
-        _mapper.syncActivity(_engine);
-        if (_mapper.hasPendingPickup()) {
-            _activePickup = _mapper.popPendingPickup();
-            _pickupTick = 0;
+        if (!RateConfig.isExportQrEnabled()) {
+            _mapper.syncActivity(_engine);
+            if (_mapper.hasPendingPickup()) {
+                _activePickup = _mapper.popPendingPickup();
+                _pickupTick = 0;
+            }
         }
         WatchUi.requestUpdate();
     }
@@ -326,11 +341,16 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             }
         }
 
-        // 2. Export QR Mode
+        // 2. Export QR Mode (freeze snapshot on entry, zero wait on subsequent wakes)
         if (RateConfig.isExportQrEnabled()) {
-            _qrRenderer.draw(dc, _engine.exportPk3Base64(), _engine);
+            if (_frozenQrPayload.length() == 0 && _engine.hasLoadedPokemon()) {
+                _mapper.syncActivity(_engine);
+                _frozenQrPayload = _engine.exportWithReportBase64();
+            }
+            _qrRenderer.draw(dc, _frozenQrPayload, _engine);
             return;
         }
+        _frozenQrPayload = "";
         _qrRenderer.clearCache();
 
         // 3. Active Mode

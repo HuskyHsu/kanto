@@ -2,6 +2,7 @@ import { getExpGroupByNationalId, type ExpGroup } from '../../data/gen3/speciesM
 import type { Pk3Document, Pk3Evs } from '../../types/pk3.ts';
 import type { DetailedPokemon, EvolutionNode } from '../../types/pokemon.ts';
 import { computeChecksum, getSubstructureOffsets, xorSubstructures } from './crypto.ts';
+import { getLevelFromExp } from './exp.ts';
 import { parsePk3 } from './parser.ts';
 
 export const BUNDLE_MAGIC_0 = 0x44; // 'D'
@@ -35,19 +36,36 @@ export interface DayCareBundleOptions {
   sprite?: QuantizedSprite | null;
 }
 
-export interface DayCareSnapshot {
-  key: string; // `${pid}_${otid}`
-  nationalId: number;
-  speciesName: string;
-  level: number;
-  exp: number;
-  friendship: number;
-  evs: Pk3Evs;
-  savedAt: number;
+/**
+ * Growth report trailer appended by the watch after the 80-byte .pk3 when exporting.
+ * The watch records a baseline at import time and ships only the deltas, so the web
+ * never has to keep its own snapshot.
+ *
+ * Layout (14 bytes, little-endian):
+ *   [0]      0x52 ('R')
+ *   [1]      version (0x01)
+ *   [2..4]   EXP delta (uint24)
+ *   [5]      friendship delta (uint8)
+ *   [6..11]  EV deltas HP, ATK, DEF, SPA, SPD, SPE (uint8 each)
+ *   [12]     consumable pickups eaten (uint8, saturating)
+ *   [13]     active days since import (uint8, saturating)
+ */
+export const REPORT_MAGIC = 0x52;
+export const REPORT_VERSION = 0x01;
+export const REPORT_TRAILER_LENGTH = 14;
+export const PK3_STORED_LENGTH = 80;
+
+export interface WatchReportTrailer {
+  expDelta: number;
+  friendshipDelta: number;
+  evDeltas: Pk3Evs;
+  pickups: number;
+  days: number;
 }
 
 export interface DayCareGrowthReport {
-  hasSnapshot: boolean;
+  /** True when the export carried a watch-side growth trailer. */
+  hasReport: boolean;
   beforeLevel: number;
   afterLevel: number;
   levelDelta: number;
@@ -61,9 +79,9 @@ export interface DayCareGrowthReport {
   afterEvs: Pk3Evs;
   evDeltas: Pk3Evs;
   totalEvDelta: number;
+  pickups: number;
+  days: number;
 }
-
-const SNAPSHOT_STORAGE_KEY = 'kanto_garmin_daycare_snapshots_v1';
 
 // =========================================================
 // Base64 Helpers (Browser + Node compatible)
@@ -493,13 +511,72 @@ export function packDayCarePayload(options: DayCareBundleOptions): string {
 // Watch Export Unpacking & Growth Report
 // =========================================================
 
-export function unpackWatchExport(base64: string): { bytes80: Uint8Array; doc: Pk3Document } {
+const clampByte = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+
+export function encodeReportTrailer(report: WatchReportTrailer): Uint8Array {
+  const out = new Uint8Array(REPORT_TRAILER_LENGTH);
+  const exp = Math.max(0, Math.min(0xffffff, Math.round(report.expDelta)));
+  out[0] = REPORT_MAGIC;
+  out[1] = REPORT_VERSION;
+  out[2] = exp & 0xff;
+  out[3] = (exp >>> 8) & 0xff;
+  out[4] = (exp >>> 16) & 0xff;
+  out[5] = clampByte(report.friendshipDelta);
+  out[6] = clampByte(report.evDeltas.hp);
+  out[7] = clampByte(report.evDeltas.atk);
+  out[8] = clampByte(report.evDeltas.def);
+  out[9] = clampByte(report.evDeltas.spa);
+  out[10] = clampByte(report.evDeltas.spd);
+  out[11] = clampByte(report.evDeltas.spe);
+  out[12] = clampByte(report.pickups);
+  out[13] = clampByte(report.days);
+  return out;
+}
+
+export function decodeReportTrailer(bytes: Uint8Array): WatchReportTrailer | null {
+  if (bytes.length !== REPORT_TRAILER_LENGTH) return null;
+  if (bytes[0] !== REPORT_MAGIC || bytes[1] !== REPORT_VERSION) return null;
+  return {
+    expDelta: bytes[2]! | (bytes[3]! << 8) | (bytes[4]! << 16),
+    friendshipDelta: bytes[5]!,
+    evDeltas: {
+      hp: bytes[6]!,
+      atk: bytes[7]!,
+      def: bytes[8]!,
+      spa: bytes[9]!,
+      spd: bytes[10]!,
+      spe: bytes[11]!,
+    },
+    pickups: bytes[12]!,
+    days: bytes[13]!,
+  };
+}
+
+/**
+ * Accepts either a plain 80-byte export (legacy, 108 chars) or 80 bytes plus the 14-byte
+ * growth trailer (94 bytes, 128 chars).
+ */
+export function unpackWatchExport(base64: string): {
+  bytes80: Uint8Array;
+  doc: Pk3Document;
+  trailer: WatchReportTrailer | null;
+} {
   const bytes = base64ToBytes(base64);
-  if (bytes.length !== 80) {
-    throw new Error(`手錶匯出資料長度應為 80 bytes（108 字元 Base64），實際收到 ${bytes.length} bytes`);
+  if (bytes.length !== PK3_STORED_LENGTH && bytes.length !== PK3_STORED_LENGTH + REPORT_TRAILER_LENGTH) {
+    throw new Error(
+      `手錶匯出資料長度應為 80 或 ${PK3_STORED_LENGTH + REPORT_TRAILER_LENGTH} bytes（108 或 128 字元 Base64），實際收到 ${bytes.length} bytes`,
+    );
   }
-  const doc = parsePk3(bytes);
-  return { bytes80: bytes, doc };
+  const bytes80 = bytes.slice(0, PK3_STORED_LENGTH);
+  let trailer: WatchReportTrailer | null = null;
+  if (bytes.length > PK3_STORED_LENGTH) {
+    trailer = decodeReportTrailer(bytes.slice(PK3_STORED_LENGTH));
+    if (!trailer) {
+      throw new Error('手錶匯出的成長結算資料格式不正確（標頭不符）');
+    }
+  }
+  const doc = parsePk3(bytes80);
+  return { bytes80, doc, trailer };
 }
 
 export function readFriendshipFromDoc(doc: Pk3Document): number {
@@ -509,21 +586,12 @@ export function readFriendshipFromDoc(doc: Pk3Document): number {
   return doc.decrypted48[offsets.G + 0x09] ?? 0;
 }
 
-export function createDayCareSnapshot(doc: Pk3Document, speciesName: string): DayCareSnapshot {
-  return {
-    key: `${doc.readOnly.pid >>> 0}_${doc.readOnly.otid >>> 0}`,
-    nationalId: doc.readOnly.nationalId,
-    speciesName,
-    level: doc.readOnly.level,
-    exp: doc.readOnly.exp,
-    friendship: readFriendshipFromDoc(doc),
-    evs: { ...doc.editable.evs },
-    savedAt: Date.now(),
-  };
-}
-
+/**
+ * Rebuilds the before/after growth report from the returned .pk3 and the watch trailer
+ * (before = after - delta). Without a trailer the report shows current values only.
+ */
 export function computeDayCareReport(
-  before: DayCareSnapshot | null,
+  trailer: WatchReportTrailer | null,
   afterDoc: Pk3Document,
 ): DayCareGrowthReport {
   const afterLevel = afterDoc.readOnly.level;
@@ -531,10 +599,10 @@ export function computeDayCareReport(
   const afterFriendship = readFriendshipFromDoc(afterDoc);
   const afterEvs = { ...afterDoc.editable.evs };
 
-  if (!before) {
+  if (!trailer) {
     const zeroEvs: Pk3Evs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
     return {
-      hasSnapshot: false,
+      hasReport: false,
       beforeLevel: afterLevel,
       afterLevel,
       levelDelta: 0,
@@ -548,58 +616,47 @@ export function computeDayCareReport(
       afterEvs,
       evDeltas: zeroEvs,
       totalEvDelta: 0,
+      pickups: 0,
+      days: 0,
     };
   }
 
-  const evDeltas: Pk3Evs = {
-    hp: afterEvs.hp - before.evs.hp,
-    atk: afterEvs.atk - before.evs.atk,
-    def: afterEvs.def - before.evs.def,
-    spa: afterEvs.spa - before.evs.spa,
-    spd: afterEvs.spd - before.evs.spd,
-    spe: afterEvs.spe - before.evs.spe,
+  const group = getExpGroupByNationalId(afterDoc.readOnly.nationalId);
+  const beforeExp = Math.max(0, afterExp - trailer.expDelta);
+  const beforeLevel = getLevelFromExp(beforeExp, group);
+  const beforeFriendship = Math.max(0, afterFriendship - trailer.friendshipDelta);
+  const beforeEvs: Pk3Evs = {
+    hp: Math.max(0, afterEvs.hp - trailer.evDeltas.hp),
+    atk: Math.max(0, afterEvs.atk - trailer.evDeltas.atk),
+    def: Math.max(0, afterEvs.def - trailer.evDeltas.def),
+    spa: Math.max(0, afterEvs.spa - trailer.evDeltas.spa),
+    spd: Math.max(0, afterEvs.spd - trailer.evDeltas.spd),
+    spe: Math.max(0, afterEvs.spe - trailer.evDeltas.spe),
   };
   const totalEvDelta =
-    evDeltas.hp + evDeltas.atk + evDeltas.def + evDeltas.spa + evDeltas.spd + evDeltas.spe;
+    trailer.evDeltas.hp +
+    trailer.evDeltas.atk +
+    trailer.evDeltas.def +
+    trailer.evDeltas.spa +
+    trailer.evDeltas.spd +
+    trailer.evDeltas.spe;
 
   return {
-    hasSnapshot: true,
-    beforeLevel: before.level,
+    hasReport: true,
+    beforeLevel,
     afterLevel,
-    levelDelta: afterLevel - before.level,
-    beforeExp: before.exp,
+    levelDelta: afterLevel - beforeLevel,
+    beforeExp,
     afterExp,
-    expDelta: afterExp - before.exp,
-    beforeFriendship: before.friendship,
+    expDelta: afterExp - beforeExp,
+    beforeFriendship,
     afterFriendship,
-    friendshipDelta: afterFriendship - before.friendship,
-    beforeEvs: before.evs,
+    friendshipDelta: afterFriendship - beforeFriendship,
+    beforeEvs,
     afterEvs,
-    evDeltas,
+    evDeltas: trailer.evDeltas,
     totalEvDelta,
+    pickups: trailer.pickups,
+    days: trailer.days,
   };
-}
-
-export function saveDayCareSnapshot(snapshot: DayCareSnapshot): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    const raw = localStorage.getItem(SNAPSHOT_STORAGE_KEY);
-    const map: Record<string, DayCareSnapshot> = raw ? JSON.parse(raw) : {};
-    map[snapshot.key] = snapshot;
-    localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-export function loadDayCareSnapshot(pid: number, otid: number): DayCareSnapshot | null {
-  if (typeof localStorage === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem(SNAPSHOT_STORAGE_KEY);
-    if (!raw) return null;
-    const map: Record<string, DayCareSnapshot> = JSON.parse(raw);
-    return map[`${pid >>> 0}_${otid >>> 0}`] ?? null;
-  } catch {
-    return null;
-  }
 }

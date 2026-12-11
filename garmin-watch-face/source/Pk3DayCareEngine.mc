@@ -10,6 +10,12 @@ class Pk3DayCareEngine {
     private const STORAGE_KEY_PK3 = "pk3_raw80";
     private const STORAGE_KEY_BUNDLE = "pk3_bundle";
     private const STORAGE_KEY_HASH = "pk3_last_hash";
+    private const STORAGE_KEY_BASELINE = "pk3_baseline_v1";
+
+    // Growth report trailer header
+    private const REPORT_MAGIC = 0x52; // 'R'
+    private const REPORT_VERSION = 0x01;
+    private const REPORT_TRAILER_LENGTH = 14;
 
     // Mini Bundle v2 header
     private const BUNDLE_MAGIC_0 = 0x44; // 'D'
@@ -56,6 +62,15 @@ class Pk3DayCareEngine {
     private var _pixelPalette as Array<Number> = [];
     private var _pixelIndices as ByteArray or Null = null;
 
+    // Import baseline for on-watch growth summary & export report trailer
+    private var _baseExp as Number = 0;
+    private var _baseLevel as Number = 1;
+    private var _baseFriendship as Number = 0;
+    private var _baseEvs as Array<Number> = [0, 0, 0, 0, 0, 0];
+    private var _pickupCount as Number = 0;
+    private var _activeDays as Number = 1;
+    private var _lastActiveDay as String = "";
+
     function initialize() {
         loadFromStorage();
     }
@@ -65,7 +80,10 @@ class Pk3DayCareEngine {
         var pk3Data = Application.Storage.getValue(STORAGE_KEY_PK3);
         var bundleData = Application.Storage.getValue(STORAGE_KEY_BUNDLE);
         if (pk3Data instanceof ByteArray && bundleData instanceof ByteArray) {
-            return parseAndApply(pk3Data, bundleData);
+            if (parseAndApply(pk3Data, bundleData)) {
+                loadOrInitBaseline();
+                return true;
+            }
         }
         _loaded = false;
         return false;
@@ -99,6 +117,7 @@ class Pk3DayCareEngine {
         Application.Storage.setValue(STORAGE_KEY_PK3, pk3Bytes);
         Application.Storage.setValue(STORAGE_KEY_BUNDLE, bundleBytes);
         Application.Storage.setValue(STORAGE_KEY_HASH, newHash);
+        resetBaselineFromCurrent();
         return true;
     }
 
@@ -306,6 +325,157 @@ class Pk3DayCareEngine {
             return "";
         }
         return encodeBase64(_raw80);
+    }
+
+    //! Record an eaten consumable pickup for the growth report.
+    public function incrementPickups() as Void {
+        if (!_loaded) {
+            return;
+        }
+        if (_pickupCount < 255) {
+            _pickupCount += 1;
+            saveBaseline();
+        }
+    }
+
+    //! Track distinct calendar days active since this Pokemon was imported.
+    public function recordActiveDay(todayKey as String) as Void {
+        if (!_loaded || todayKey.length() == 0) {
+            return;
+        }
+        if (_lastActiveDay.equals("")) {
+            _lastActiveDay = todayKey;
+            if (_activeDays < 1) {
+                _activeDays = 1;
+            }
+            saveBaseline();
+        } else if (!_lastActiveDay.equals(todayKey)) {
+            _lastActiveDay = todayKey;
+            if (_activeDays < 255) {
+                _activeDays += 1;
+            }
+            saveBaseline();
+        }
+    }
+
+    //! Return growth deltas since import for QR summary & report trailer.
+    public function getGrowthSummary() as Dictionary {
+        var curLv = getLevel();
+        var expDelta = getExp() - _baseExp;
+        if (expDelta < 0) {
+            expDelta = 0;
+        }
+        var frDelta = getFriendship() - _baseFriendship;
+        if (frDelta < 0) {
+            frDelta = 0;
+        }
+        var evDeltas = [0, 0, 0, 0, 0, 0] as Array<Number>;
+        for (var i = 0; i < 6; i++) {
+            var d = getEv(i) - _baseEvs[i];
+            evDeltas[i] = d > 0 ? d : 0;
+        }
+        return {
+            :beforeLevel => _baseLevel,
+            :afterLevel => curLv,
+            :levelDelta => curLv > _baseLevel ? (curLv - _baseLevel) : 0,
+            :expDelta => expDelta,
+            :friendshipDelta => frDelta,
+            :evDeltas => evDeltas,
+            :pickups => _pickupCount,
+            :days => _activeDays
+        };
+    }
+
+    //! Return 128-character Base64 string of 80B .pk3 + 14B growth report trailer.
+    public function exportWithReportBase64() as String {
+        if (!_loaded || _raw80 == null) {
+            return "";
+        }
+        var summary = getGrowthSummary();
+        var expDelta = summary[:expDelta] as Number;
+        if (expDelta > 0xFFFFFF) {
+            expDelta = 0xFFFFFF;
+        }
+        var frDelta = clampByte(summary[:friendshipDelta] as Number);
+        var evDeltas = summary[:evDeltas] as Array<Number>;
+        var pickups = clampByte(summary[:pickups] as Number);
+        var days = clampByte(summary[:days] as Number);
+
+        var out = new [80 + REPORT_TRAILER_LENGTH]b;
+        var raw = _raw80 as ByteArray;
+        for (var i = 0; i < 80; i++) {
+            out[i] = raw[i];
+        }
+        out[80] = REPORT_MAGIC;
+        out[81] = REPORT_VERSION;
+        out[82] = expDelta & 0xFF;
+        out[83] = (expDelta >> 8) & 0xFF;
+        out[84] = (expDelta >> 16) & 0xFF;
+        out[85] = frDelta;
+        for (var j = 0; j < 6; j++) {
+            out[86 + j] = clampByte(evDeltas[j]);
+        }
+        out[92] = pickups;
+        out[93] = days;
+        return encodeBase64(out);
+    }
+
+    private function clampByte(val as Number) as Number {
+        if (val < 0) {
+            return 0;
+        }
+        if (val > 255) {
+            return 255;
+        }
+        return val;
+    }
+
+    private function resetBaselineFromCurrent() as Void {
+        _baseExp = getExp();
+        _baseLevel = getLevel();
+        _baseFriendship = getFriendship();
+        _baseEvs = [getEv(0), getEv(1), getEv(2), getEv(3), getEv(4), getEv(5)] as Array<Number>;
+        _pickupCount = 0;
+        _activeDays = 1;
+        _lastActiveDay = "";
+        saveBaseline();
+    }
+
+    private function loadOrInitBaseline() as Void {
+        try {
+            var val = Application.Storage.getValue(STORAGE_KEY_BASELINE);
+            if (val instanceof Dictionary) {
+                var d = val as Dictionary;
+                if (d[:exp] instanceof Number) { _baseExp = d[:exp] as Number; }
+                if (d[:lv] instanceof Number) { _baseLevel = d[:lv] as Number; }
+                if (d[:fr] instanceof Number) { _baseFriendship = d[:fr] as Number; }
+                if (d[:evs] instanceof Array && (d[:evs] as Array).size() == 6) {
+                    _baseEvs = d[:evs] as Array<Number>;
+                }
+                if (d[:pickups] instanceof Number) { _pickupCount = d[:pickups] as Number; }
+                if (d[:days] instanceof Number) { _activeDays = d[:days] as Number; }
+                if (d[:lastDay] instanceof String) { _lastActiveDay = d[:lastDay] as String; }
+                return;
+            }
+        } catch (ex) {
+        }
+        resetBaselineFromCurrent();
+    }
+
+    private function saveBaseline() as Void {
+        try {
+            var data = {
+                :exp => _baseExp,
+                :lv => _baseLevel,
+                :fr => _baseFriendship,
+                :evs => _baseEvs,
+                :pickups => _pickupCount,
+                :days => _activeDays,
+                :lastDay => _lastActiveDay
+            } as Application.PropertyValueType;
+            Application.Storage.setValue(STORAGE_KEY_BASELINE, data);
+        } catch (ex) {
+        }
     }
 
     // -------------------------------------------------------------------------
