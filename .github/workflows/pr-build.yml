@@ -3,6 +3,9 @@ name: PR Build
 on:
   pull_request:
     branches: ['main']
+    paths-ignore:
+      - 'garmin-watch-face/**'
+      - '.github/workflows/garmin-ci.yml'
 
 permissions:
   contents: read

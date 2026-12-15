@@ -203,6 +203,10 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
 
     public function onShow() as Void {
         _isAwake = true;
+        if (!RateConfig.isExportQrEnabled()) {
+            _frozenQrPayload = "";
+            _qrRenderer.clearCache();
+        }
         loadCachedSprite();
         _mapper.syncActivity(_engine);
     }

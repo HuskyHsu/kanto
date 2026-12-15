@@ -22,6 +22,10 @@ class DayCareApp extends Application.AppBase {
         return [_view];
     }
 
+    function getSettingsView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] or Null {
+        return [new DayCareSettingsMenu(), new DayCareSettingsDelegate()];
+    }
+
     function getServiceDelegate() as [System.ServiceDelegate] {
         return [new DayCareBgService()];
     }
