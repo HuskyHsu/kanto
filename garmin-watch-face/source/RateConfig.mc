@@ -2,7 +2,8 @@ using Toybox.Application.Properties;
 using Toybox.Lang;
 
 module RateConfig {
-    const BB_HEAL_DELTA_THRESHOLD = 2;
+    const BB_HEAL_DELTA_THRESHOLD = 1;
+    const STRESS_HEAL_MAX = 25;
 
     const MIN_RATE_PERCENT = 25;
     const MAX_RATE_PERCENT = 500;

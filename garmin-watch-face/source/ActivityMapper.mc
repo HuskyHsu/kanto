@@ -32,6 +32,9 @@ class ActivityMapper {
     private const DEFAULT_STEP_GOAL = 10000;
     private const HEAL_RETENTION_SECONDS = 1500; // 25 minutes (15-30 min window)
     private const HEAL_WINDOW_SECONDS = 1800;    // 30 minutes
+    private const STRESS_WINDOW_SECONDS = 900;   // 15 minutes
+    private const STEP_HAPPY_SECONDS = 900;      // 15 minutes
+    private const MILESTONE_HAPPY_SECONDS = 3600;// 60 minutes
 
     // Storage keys
     private const KEY_STATE = "am_state_v1";
@@ -50,6 +53,7 @@ class ActivityMapper {
     private var _picked80 as Lang.Boolean = false;
     private var _picked100 as Lang.Boolean = false;
     private var _picked120 as Lang.Boolean = false;
+    private var _goal50Today as Lang.Boolean = false;
     private var _hpDoneToday as Lang.Boolean = false;
     private var _spdDoneToday as Lang.Boolean = false;
     private var _frInteractedToday as Lang.Boolean = false;
@@ -58,6 +62,9 @@ class ActivityMapper {
     private var _dailyEvMap as Lang.Array<Lang.Number> = [0, 0, 0, 0, 0, 0];
 
     private var _lastHealTimestamp as Lang.Number = 0;
+    private var _lastObservedSteps as Lang.Number = -1;
+    private var _lastStepProgressTs as Lang.Number = 0;
+    private var _lastMilestoneHappyTs as Lang.Number = 0;
 
     function initialize() {
         loadState();
@@ -121,6 +128,10 @@ class ActivityMapper {
             _lastSteps = 0;
             _lastStep2k = 0;
         }
+        if (_lastObservedSteps >= 0 && curSteps > _lastObservedSteps) {
+            _lastStepProgressTs = nowSec;
+        }
+        _lastObservedSteps = curSteps;
         if (curCalories < _lastCalories) {
             _lastCalories = 0;
         }
@@ -267,20 +278,28 @@ class ActivityMapper {
             }
         }
 
-        // 6. 3-Stage Dynamic stepGoal Pickups (80%, 100%, 120%)
+        // 6. 3-Stage Dynamic stepGoal Pickups (80%, 100%, 120%) + 50% happy milestone
+        var goal50 = (stepGoal * 50) / 100;
         var goal80 = (stepGoal * 80) / 100;
         var goal120 = (stepGoal * 120) / 100;
 
+        if (!_goal50Today && curSteps >= goal50) {
+            _goal50Today = true;
+            _lastMilestoneHappyTs = nowSec;
+        }
         if (!_picked80 && curSteps >= goal80) {
             _picked80 = true;
+            _lastMilestoneHappyTs = nowSec;
             triggerPickup(engine, 80, pickupMult);
         }
         if (!_picked100 && curSteps >= stepGoal) {
             _picked100 = true;
+            _lastMilestoneHappyTs = nowSec;
             triggerPickup(engine, 100, pickupMult);
         }
         if (!_picked120 && curSteps >= goal120) {
             _picked120 = true;
+            _lastMilestoneHappyTs = nowSec;
             triggerPickup(engine, 120, pickupMult);
         }
 
@@ -339,7 +358,8 @@ class ActivityMapper {
     }
 
     //! Returns true if Body Battery increased by >= RateConfig.BB_HEAL_DELTA_THRESHOLD
-    //! over the past ~30 minutes, retained for 25 minutes after recovery stops.
+    //! over the past ~30 minutes, OR recent 15-min average stress <= RateConfig.STRESS_HEAL_MAX,
+    //! retained for 25 minutes after recovery stops.
     public function isBodyBatteryHealing() as Lang.Boolean {
         var nowSec = Time.now().value();
         if (Toybox.SensorHistory has :getBodyBatteryHistory) {
@@ -373,7 +393,67 @@ class ActivityMapper {
             }
         }
 
+        if (Toybox.SensorHistory has :getStressHistory) {
+            try {
+                var sIter = SensorHistory.getStressHistory({
+                    :period => new Time.Duration(STRESS_WINDOW_SECONDS),
+                    :order => SensorHistory.ORDER_NEWEST_FIRST
+                });
+                if (sIter != null) {
+                    var sum = 0;
+                    var count = 0;
+                    var sSample = sIter.next();
+                    while (sSample != null) {
+                        if (sSample.data != null) {
+                            var sVal = (sSample.data as Lang.Numeric).toNumber();
+                            if (sVal >= 0 && sVal <= 100) {
+                                sum += sVal;
+                                count++;
+                            }
+                        }
+                        sSample = sIter.next();
+                    }
+                    if (count > 0 && (sum / count) <= RateConfig.STRESS_HEAL_MAX) {
+                        _lastHealTimestamp = nowSec;
+                        return true;
+                    }
+                }
+            } catch (ex) {
+            }
+        }
+
         if (_lastHealTimestamp > 0 && (nowSec - _lastHealTimestamp) <= HEAL_RETENTION_SECONDS) {
+            return true;
+        }
+        return false;
+    }
+
+    //! Returns Garmin sedentary move bar level (0..5).
+    public function getMoveBarLevel() as Lang.Number {
+        var info = ActivityMonitor.getInfo();
+        if (info != null && info has :moveBarLevel && info.moveBarLevel != null) {
+            var level = info.moveBarLevel as Lang.Number;
+            if (level < 0) {
+                return 0;
+            }
+            if (level > 5) {
+                return 5;
+            }
+            return level;
+        }
+        return 0;
+    }
+
+    //! Returns true when the Pokemon should display the happy musical note mood.
+    public function isHappyMood(bbVal as Lang.Number) as Lang.Boolean {
+        if (bbVal >= 65) {
+            return true;
+        }
+        var nowSec = Time.now().value();
+        if (_lastStepProgressTs > 0 && (nowSec - _lastStepProgressTs) <= STEP_HAPPY_SECONDS) {
+            return true;
+        }
+        if (_lastMilestoneHappyTs > 0 && (nowSec - _lastMilestoneHappyTs) <= MILESTONE_HAPPY_SECONDS) {
             return true;
         }
         return false;
@@ -671,6 +751,7 @@ class ActivityMapper {
         _picked80 = false;
         _picked100 = false;
         _picked120 = false;
+        _goal50Today = false;
         _hpDoneToday = false;
         _spdDoneToday = false;
         _frInteractedToday = false;
@@ -695,12 +776,15 @@ class ActivityMapper {
                 if (d["p80"] instanceof Lang.Boolean) { _picked80 = d["p80"] as Lang.Boolean; }
                 if (d["p100"] instanceof Lang.Boolean) { _picked100 = d["p100"] as Lang.Boolean; }
                 if (d["p120"] instanceof Lang.Boolean) { _picked120 = d["p120"] as Lang.Boolean; }
+                if (d["g50"] instanceof Lang.Boolean) { _goal50Today = d["g50"] as Lang.Boolean; }
                 if (d["hpDone"] instanceof Lang.Boolean) { _hpDoneToday = d["hpDone"] as Lang.Boolean; }
                 if (d["spdDone"] instanceof Lang.Boolean) { _spdDoneToday = d["spdDone"] as Lang.Boolean; }
                 if (d["frInt"] instanceof Lang.Boolean) { _frInteractedToday = d["frInt"] as Lang.Boolean; }
                 if (d["speStep"] instanceof Lang.Number) { _speStepEvToday = d["speStep"] as Lang.Number; }
                 if (d["frStep"] instanceof Lang.Number) { _frStepsToday = d["frStep"] as Lang.Number; }
                 if (d["healTs"] instanceof Lang.Number) { _lastHealTimestamp = d["healTs"] as Lang.Number; }
+                if (d["stepTs"] instanceof Lang.Number) { _lastStepProgressTs = d["stepTs"] as Lang.Number; }
+                if (d["mileTs"] instanceof Lang.Number) { _lastMilestoneHappyTs = d["mileTs"] as Lang.Number; }
                 if (d["evMap"] instanceof Lang.Array && (d["evMap"] as Lang.Array).size() == 6) {
                     _dailyEvMap = d["evMap"] as Lang.Array<Lang.Number>;
                 }
@@ -723,12 +807,15 @@ class ActivityMapper {
                 "p80" => _picked80,
                 "p100" => _picked100,
                 "p120" => _picked120,
+                "g50" => _goal50Today,
                 "hpDone" => _hpDoneToday,
                 "spdDone" => _spdDoneToday,
                 "frInt" => _frInteractedToday,
                 "speStep" => _speStepEvToday,
                 "frStep" => _frStepsToday,
                 "healTs" => _lastHealTimestamp,
+                "stepTs" => _lastStepProgressTs,
+                "mileTs" => _lastMilestoneHappyTs,
                 "evMap" => _dailyEvMap
             } as Application.PropertyValueType;
             Storage.setValue(KEY_STATE, state);

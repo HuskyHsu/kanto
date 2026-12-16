@@ -128,6 +128,46 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         ".................."
     ];
 
+    // 4x16 chunky exclamation mark for moveBarLevel (1..5)
+    private const ICON_EXCL = [
+        "....",
+        ".##.",
+        ".##.",
+        ".##.",
+        ".##.",
+        ".##.",
+        ".##.",
+        ".##.",
+        ".##.",
+        ".##.",
+        "....",
+        "....",
+        ".##.",
+        ".##.",
+        "....",
+        "...."
+    ];
+
+    // 14x16 chunky training flame (R=red, O=orange, Y=yellow)
+    private const ICON_FLAME = [
+        "......RR......",
+        ".....RRR......",
+        ".....RRRR.....",
+        "....RRORRR....",
+        "...RROOORRR...",
+        "...ROOOORRR...",
+        "..ROOYYOORRR..",
+        "..ROYYYYOORR..",
+        ".ROOYYYYYORR..",
+        ".ROYYYYYYYOR..",
+        ".ROYYYYYYYOR..",
+        "..ROYYYYYORR..",
+        "..RROYYYORR...",
+        "...RROOORR....",
+        "....RRRRR.....",
+        ".............."
+    ];
+
     // 7x6 pixel heart
     private const ICON_HEART = [
         ".##.##.",
@@ -541,11 +581,20 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             drawMilestoneIcons(dc);
         }
 
-        // Top-right corner zZ / musical note (hidden during pickup animation)
+        // Top-right corner mood indicator (hidden during pickup animation)
         if (_activePickup == null) {
-            if (bbVal <= 20) {
+            var hour = System.getClockTime().hour;
+            var moveBar = _mapper.getMoveBarLevel();
+            var hr = _mapper.getCurrentHeartRate();
+            if (bbVal <= 20 || hour >= 23 || hour < 6) {
                 drawGrid15x(dc, 302, 134, ICON_ZZZ, { '#' => COL_ORANGE });
-            } else if (bbVal >= 85) {
+            } else if (moveBar >= 1) {
+                for (var m = 0; m < moveBar; m++) {
+                    drawGrid15x(dc, 302 + m * 8, 134, ICON_EXCL, { '#' => COL_YELLOW });
+                }
+            } else if (hr != null && (hr as Number) >= 120) {
+                drawGrid15x(dc, 302, 134, ICON_FLAME, { 'R' => COL_RED, 'O' => COL_ORANGE, 'Y' => COL_YELLOW });
+            } else if (_mapper.isHappyMood(bbVal)) {
                 drawGrid15x(dc, 302, 134, ICON_NOTE, { '#' => COL_MINT });
             }
         } else {
