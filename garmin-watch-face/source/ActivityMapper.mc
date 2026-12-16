@@ -34,6 +34,7 @@ class ActivityMapper {
     private const HEAL_WINDOW_SECONDS = 1800;    // 30 minutes
     private const STRESS_WINDOW_SECONDS = 900;   // 15 minutes
     private const STEP_HAPPY_SECONDS = 900;      // 15 minutes
+    private const STEP_HAPPY_MIN_STEPS = 250;    // 250 steps within 15 minutes
     private const MILESTONE_HAPPY_SECONDS = 3600;// 60 minutes
 
     // Storage keys
@@ -62,7 +63,8 @@ class ActivityMapper {
     private var _dailyEvMap as Lang.Array<Lang.Number> = [0, 0, 0, 0, 0, 0];
 
     private var _lastHealTimestamp as Lang.Number = 0;
-    private var _lastObservedSteps as Lang.Number = -1;
+    private var _stepWindowStartTs as Lang.Number = 0;
+    private var _stepWindowStartSteps as Lang.Number = -1;
     private var _lastStepProgressTs as Lang.Number = 0;
     private var _lastMilestoneHappyTs as Lang.Number = 0;
 
@@ -128,10 +130,14 @@ class ActivityMapper {
             _lastSteps = 0;
             _lastStep2k = 0;
         }
-        if (_lastObservedSteps >= 0 && curSteps > _lastObservedSteps) {
+        if (_stepWindowStartTs <= 0 || _stepWindowStartSteps < 0 || curSteps < _stepWindowStartSteps || (nowSec - _stepWindowStartTs) > STEP_HAPPY_SECONDS) {
+            _stepWindowStartTs = nowSec;
+            _stepWindowStartSteps = curSteps;
+        } else if ((curSteps - _stepWindowStartSteps) >= STEP_HAPPY_MIN_STEPS) {
             _lastStepProgressTs = nowSec;
+            _stepWindowStartTs = nowSec;
+            _stepWindowStartSteps = curSteps;
         }
-        _lastObservedSteps = curSteps;
         if (curCalories < _lastCalories) {
             _lastCalories = 0;
         }
@@ -758,6 +764,8 @@ class ActivityMapper {
         _speStepEvToday = 0;
         _frStepsToday = 0;
         _dailyEvMap = [0, 0, 0, 0, 0, 0];
+        _stepWindowStartTs = Time.now().value();
+        _stepWindowStartSteps = 0;
     }
 
     private function loadState() as Void {
@@ -784,6 +792,8 @@ class ActivityMapper {
                 if (d["frStep"] instanceof Lang.Number) { _frStepsToday = d["frStep"] as Lang.Number; }
                 if (d["healTs"] instanceof Lang.Number) { _lastHealTimestamp = d["healTs"] as Lang.Number; }
                 if (d["stepTs"] instanceof Lang.Number) { _lastStepProgressTs = d["stepTs"] as Lang.Number; }
+                if (d["swTs"] instanceof Lang.Number) { _stepWindowStartTs = d["swTs"] as Lang.Number; }
+                if (d["swSteps"] instanceof Lang.Number) { _stepWindowStartSteps = d["swSteps"] as Lang.Number; }
                 if (d["mileTs"] instanceof Lang.Number) { _lastMilestoneHappyTs = d["mileTs"] as Lang.Number; }
                 if (d["evMap"] instanceof Lang.Array && (d["evMap"] as Lang.Array).size() == 6) {
                     _dailyEvMap = d["evMap"] as Lang.Array<Lang.Number>;
@@ -815,6 +825,8 @@ class ActivityMapper {
                 "frStep" => _frStepsToday,
                 "healTs" => _lastHealTimestamp,
                 "stepTs" => _lastStepProgressTs,
+                "swTs" => _stepWindowStartTs,
+                "swSteps" => _stepWindowStartSteps,
                 "mileTs" => _lastMilestoneHappyTs,
                 "evMap" => _dailyEvMap
             } as Application.PropertyValueType;
