@@ -7,7 +7,7 @@ class DayCareSettingsMenu extends WatchUi.Menu2 {
     function initialize() {
         Menu2.initialize({:title => WatchUi.loadResource(Rez.Strings.AppName) as String});
         addItem(new WatchUi.ToggleMenuItem(
-            WatchUi.loadResource(Rez.Strings.ShowExportQrTitle) as String,
+            "Export QR",
             {:enabled => "ON", :disabled => "OFF"},
             :showExportQr,
             RateConfig.isExportQrEnabled(),
