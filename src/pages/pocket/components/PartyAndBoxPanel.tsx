@@ -12,16 +12,18 @@ import {
   Box,
   Download,
   Lock,
+  MoreHorizontal,
   Plus,
   Sparkles,
   Trash2,
   Upload,
   Watch,
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { GenderSymbol } from './GenderSymbol';
 import type { TradeControls } from './TradeCenterView';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface PartyAndBoxPanelProps {
   partyHex: (string | null)[];
@@ -91,6 +93,29 @@ const Preset8BitIcon = ({ nationalId, alt }: { nationalId: number; alt: string }
   </span>
 );
 
+type OpenMenuTarget =
+  | {
+      area: 'party';
+      index: number;
+      rect: { top: number; bottom: number; left: number; right: number };
+    }
+  | {
+      area: 'box';
+      id: string;
+      rect: { top: number; bottom: number; left: number; right: number };
+    };
+
+interface CardActionItem {
+  key: string;
+  label: string;
+  title: string;
+  icon: typeof Download;
+  disabled: boolean;
+  danger?: boolean;
+  hoverClassName: string;
+  onSelect: () => void;
+}
+
 export function PartyAndBoxPanel({
   partyHex,
   box,
@@ -115,6 +140,23 @@ export function PartyAndBoxPanel({
   const [showPresets, setShowPresets] = useState(false);
   const [showBox, setShowBox] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<OpenMenuTarget | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const close = () => setOpenMenu(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [openMenu]);
 
   const pokemonMap = useMemo(
     () => new Map(pokemonList.map((p) => [p.pid, p])),
@@ -172,6 +214,119 @@ export function PartyAndBoxPanel({
       `${String(doc.readOnly.nationalId).padStart(3, '0')}_${namePart}_Lv${doc.readOnly.level}.pk3`,
     );
   };
+
+  const getPartySlotActions = (idx: number, doc: Pk3Document, hex: string): CardActionItem[] => [
+    {
+      key: 'download',
+      label: '下載 .pk3',
+      title: '下載 .pk3',
+      icon: Download,
+      disabled: false,
+      hoverClassName: 'text-slate-500 hover:bg-slate-100 hover:text-[#0d9488]',
+      onSelect: () => handleDownloadDoc(doc, hex),
+    },
+    {
+      key: 'move-to-box',
+      label: '移至電腦箱',
+      title: isPartyLocked ? '交換連線中，不可移動' : '移至電腦箱',
+      icon: Box,
+      disabled: isPartyLocked,
+      hoverClassName: 'text-slate-500 hover:bg-teal-50 hover:text-[#115e59]',
+      onSelect: () => {
+        onMovePartyToBox(idx);
+        setShowBox(true);
+      },
+    },
+    {
+      key: 'remove',
+      label: '刪除',
+      title: isPartyLocked ? '交換連線中，不可刪除' : '刪除',
+      icon: Trash2,
+      disabled: isPartyLocked,
+      danger: true,
+      hoverClassName: 'text-slate-500 hover:bg-rose-50 hover:text-rose-600',
+      onSelect: () => onRemovePartySlot(idx),
+    },
+  ];
+
+  const getBoxSlotActions = (entryId: string, doc: Pk3Document): CardActionItem[] => [
+    {
+      key: 'move-to-party',
+      label: '放回同行隊伍',
+      title: '放回同行隊伍',
+      icon: ArrowUpFromLine,
+      disabled: isPartyLocked || partyCount >= 6,
+      hoverClassName: 'text-[#115e59] hover:bg-teal-50',
+      onSelect: () => onMoveBoxToParty(entryId),
+    },
+    {
+      key: 'download',
+      label: '下載 .pk3',
+      title: '下載 .pk3',
+      icon: Download,
+      disabled: false,
+      hoverClassName: 'text-slate-500 hover:bg-slate-100 hover:text-[#0d9488]',
+      onSelect: () => handleDownloadDoc(doc, bytesToHex(doc.raw80)),
+    },
+    {
+      key: 'remove',
+      label: '刪除',
+      title: '刪除',
+      icon: Trash2,
+      disabled: false,
+      danger: true,
+      hoverClassName: 'text-slate-500 hover:bg-rose-50 hover:text-rose-600',
+      onSelect: () => onRemoveBoxEntry(entryId),
+    },
+  ];
+
+  const handleToggleMenu = (
+    target: { area: 'party'; index: number } | { area: 'box'; id: string },
+    triggerEl: HTMLElement,
+  ) => {
+    const isSame =
+      openMenu &&
+      openMenu.area === target.area &&
+      (target.area === 'party'
+        ? openMenu.area === 'party' && openMenu.index === target.index
+        : openMenu.area === 'box' && openMenu.id === target.id);
+    if (isSame) {
+      setOpenMenu(null);
+      return;
+    }
+    const r = triggerEl.getBoundingClientRect();
+    setOpenMenu({
+      ...target,
+      rect: { top: r.top, bottom: r.bottom, left: r.left, right: r.right },
+    });
+  };
+
+  const activeMenu = (() => {
+    if (!openMenu) return null;
+    if (openMenu.area === 'party') {
+      const doc = parsedParty[openMenu.index];
+      const hex = partyHex[openMenu.index];
+      if (!doc || !hex) return null;
+      const base = pokemonMap.get(doc.readOnly.nationalId);
+      const pokemonName = base?.name.zh ?? `#${doc.readOnly.nationalId}`;
+      const genderSymbol = getGenderSymbol(doc.readOnly.gender);
+      return {
+        rect: openMenu.rect,
+        header: `${pokemonName}${genderSymbol} · Lv.${doc.readOnly.level}`,
+        actions: getPartySlotActions(openMenu.index, doc, hex),
+      };
+    }
+    const found = parsedBox.find((b) => b.entry.id === openMenu.id);
+    if (!found) return null;
+    const base = pokemonMap.get(found.doc.readOnly.nationalId);
+    const pokemonName = base?.name.zh ?? `#${found.doc.readOnly.nationalId}`;
+    const genderSymbol = getGenderSymbol(found.doc.readOnly.gender);
+    return {
+      rect: openMenu.rect,
+      header: `${pokemonName}${genderSymbol} · Lv.${found.doc.readOnly.level}`,
+      actions: getBoxSlotActions(found.entry.id, found.doc),
+    };
+  })();
 
   return (
     <div
@@ -341,6 +496,8 @@ export function PartyAndBoxPanel({
           const hex = partyHex[idx]!;
           const canOfferTrade = Boolean(tradeControls?.inTradeMenu && !tradeControls.isTradingAnim);
           const isOffered = Boolean(tradeControls?.inSession && tradeControls.offeredSlot === idx);
+          const partyActions = getPartySlotActions(idx, doc, hex);
+          const isMenuOpen = openMenu?.area === 'party' && openMenu.index === idx;
 
           return (
             <div
@@ -402,52 +559,54 @@ export function PartyAndBoxPanel({
                 </div>
               )}
 
-              {/* Top-right overlay: Floating Action Bar */}
+              {/* Top-right overlay: Floating Action Bar (hover-capable desktop) */}
               <div
                 className={cn(
-                  'absolute top-1 right-1 flex h-7 items-center gap-0.5 rounded-lg bg-white/90 px-0.5 shadow-2xs ring-1 ring-slate-200/80 backdrop-blur-xs transition-opacity sm:top-1.5 sm:right-1.5 sm:h-8 sm:px-1',
+                  'absolute top-1.5 right-1.5 hidden h-8 items-center gap-0.5 rounded-lg bg-white/90 px-1 shadow-2xs ring-1 ring-slate-200/80 backdrop-blur-xs transition-opacity [@media(hover:hover)]:sm:flex',
                   isSelected
                     ? 'opacity-100'
-                    : 'pointer-events-none opacity-0 sm:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
+                    : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100',
                 )}
               >
-                <button
-                  type='button'
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDownloadDoc(doc, hex);
-                  }}
-                  className='rounded-md p-0.5 text-slate-500 hover:bg-slate-100 hover:text-[#0d9488] sm:p-1'
-                  title='下載 .pk3'
-                >
-                  <Download className='h-3.5 w-3.5' />
-                </button>
-                <button
-                  type='button'
-                  disabled={isPartyLocked}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onMovePartyToBox(idx);
-                    setShowBox(true);
-                  }}
-                  className='rounded-md p-0.5 text-slate-500 hover:bg-teal-50 hover:text-[#115e59] disabled:cursor-not-allowed disabled:opacity-30 sm:p-1'
-                  title={isPartyLocked ? '交換連線中，不可移動' : '移至電腦箱'}
-                >
-                  <Box className='h-3.5 w-3.5' />
-                </button>
-                <button
-                  type='button'
-                  disabled={isPartyLocked}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemovePartySlot(idx);
-                  }}
-                  className='rounded-md p-0.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-30 sm:p-1'
-                  title={isPartyLocked ? '交換連線中，不可刪除' : '刪除'}
-                >
-                  <Trash2 className='h-3.5 w-3.5' />
-                </button>
+                {partyActions.map((action) => {
+                  const Icon = action.icon;
+                  return (
+                    <button
+                      key={action.key}
+                      type='button'
+                      disabled={action.disabled}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        action.onSelect();
+                      }}
+                      className={cn(
+                        'rounded-md p-1 disabled:cursor-not-allowed disabled:opacity-30',
+                        action.hoverClassName,
+                      )}
+                      title={action.title}
+                    >
+                      <Icon className='h-3.5 w-3.5' />
+                    </button>
+                  );
+                })}
               </div>
+
+              {/* Top-right overlay: Action Menu Trigger (mobile / non-hover touch devices) */}
+              <button
+                type='button'
+                aria-label={`${pokemonName} 操作選單`}
+                aria-expanded={isMenuOpen}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggleMenu({ area: 'party', index: idx }, e.currentTarget);
+                }}
+                className={cn(
+                  'absolute top-1 right-1 flex h-7 w-7 items-center justify-center rounded-lg bg-white/90 text-slate-600 shadow-2xs ring-1 ring-slate-200/80 backdrop-blur-xs transition-colors active:bg-teal-50 [@media(hover:hover)]:sm:hidden',
+                  isMenuOpen && 'bg-teal-50 text-[#0d9488] ring-[#0d9488]/40',
+                )}
+              >
+                <MoreHorizontal className='h-4 w-4' />
+              </button>
 
               {/* Bottom-center overlay: Gender + Level (+ trade offer button when sitting at trade table) */}
               <span
@@ -627,6 +786,8 @@ export function PartyAndBoxPanel({
                 const itemName = item ? item.name.zh : `#${doc.editable.heldItemId}`;
                 const isSelected =
                   selectedLocation?.area === 'box' && selectedLocation.id === entry.id;
+                const boxActions = getBoxSlotActions(entry.id, doc);
+                const isMenuOpen = openMenu?.area === 'box' && openMenu.id === entry.id;
                 return (
                   <div
                     key={entry.id}
@@ -684,50 +845,54 @@ export function PartyAndBoxPanel({
                       </div>
                     )}
 
-                    {/* Top-right overlay: Compact Floating Action Bar (icon-only) */}
+                    {/* Top-right overlay: Compact Floating Action Bar (hover-capable desktop) */}
                     <div
                       className={cn(
-                        'absolute top-1 right-1 flex h-6 items-center gap-0.5 rounded-md bg-white/90 px-0.5 shadow-2xs ring-1 ring-slate-200/80 backdrop-blur-xs transition-opacity',
+                        'absolute top-1 right-1 hidden h-6 items-center gap-0.5 rounded-md bg-white/90 px-0.5 shadow-2xs ring-1 ring-slate-200/80 backdrop-blur-xs transition-opacity [@media(hover:hover)]:sm:flex',
                         isSelected
                           ? 'opacity-100'
-                          : 'pointer-events-none opacity-0 sm:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
+                          : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100',
                       )}
                     >
-                      <button
-                        type='button'
-                        disabled={isPartyLocked || partyCount >= 6}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onMoveBoxToParty(entry.id);
-                        }}
-                        className='rounded p-0.5 text-[#115e59] hover:bg-teal-50 disabled:opacity-40'
-                        title='放回同行隊伍'
-                      >
-                        <ArrowUpFromLine className='h-3 w-3' />
-                      </button>
-                      <button
-                        type='button'
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDownloadDoc(doc, bytesToHex(doc.raw80));
-                        }}
-                        className='rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-[#0d9488]'
-                        title='下載 .pk3'
-                      >
-                        <Download className='h-3 w-3' />
-                      </button>
-                      <button
-                        type='button'
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRemoveBoxEntry(entry.id);
-                        }}
-                        className='rounded p-0.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600'
-                        title='刪除'
-                      >
-                        <Trash2 className='h-3 w-3' />
-                      </button>
+                      {boxActions.map((action) => {
+                        const Icon = action.icon;
+                        return (
+                          <button
+                            key={action.key}
+                            type='button'
+                            disabled={action.disabled}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              action.onSelect();
+                            }}
+                            className={cn(
+                              'rounded p-0.5 disabled:opacity-40',
+                              action.hoverClassName,
+                            )}
+                            title={action.title}
+                          >
+                            <Icon className='h-3 w-3' />
+                          </button>
+                        );
+                      })}
                     </div>
+
+                    {/* Top-right overlay: Action Menu Trigger (mobile / non-hover touch devices) */}
+                    <button
+                      type='button'
+                      aria-label={`${pokemonName} 操作選單`}
+                      aria-expanded={isMenuOpen}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleMenu({ area: 'box', id: entry.id }, e.currentTarget);
+                      }}
+                      className={cn(
+                        'absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-slate-600 shadow-2xs ring-1 ring-slate-200/80 backdrop-blur-xs transition-colors active:bg-teal-50 [@media(hover:hover)]:sm:hidden',
+                        isMenuOpen && 'bg-teal-50 text-[#0d9488] ring-[#0d9488]/40',
+                      )}
+                    >
+                      <MoreHorizontal className='h-3.5 w-3.5' />
+                    </button>
 
                     {/* Bottom-center overlay: Pure typographic Gender + Level */}
                     <span className='pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] font-extrabold tracking-tight text-[#0f766e] [text-shadow:0_1px_2px_rgba(255,255,255,1),0_0_4px_rgba(255,255,255,0.95)]'>
@@ -741,6 +906,72 @@ export function PartyAndBoxPanel({
           )}
         </div>
       )}
+
+      {activeMenu &&
+        createPortal(
+          <div
+            className='fixed inset-0 z-50'
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpenMenu(null);
+            }}
+          >
+            {(() => {
+              const menuWidth = 164;
+              const estimatedHeight = 156;
+              const margin = 8;
+              const left = Math.min(
+                Math.max(margin, activeMenu.rect.right - menuWidth),
+                window.innerWidth - menuWidth - margin,
+              );
+              const spaceBelow = window.innerHeight - activeMenu.rect.bottom;
+              const top =
+                spaceBelow >= estimatedHeight + margin
+                  ? activeMenu.rect.bottom + 6
+                  : Math.max(margin, activeMenu.rect.top - estimatedHeight - 6);
+
+              return (
+                <div
+                  role='menu'
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ top, left, width: menuWidth }}
+                  className='fixed overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-lg ring-1 ring-slate-900/5 backdrop-blur-sm'
+                >
+                  <div className='truncate border-b border-slate-100 bg-slate-50/80 px-3 py-1.5 text-[11px] font-bold text-slate-500'>
+                    {activeMenu.header}
+                  </div>
+                  <div className='p-1'>
+                    {activeMenu.actions.map((action) => {
+                      const Icon = action.icon;
+                      return (
+                        <button
+                          key={action.key}
+                          type='button'
+                          role='menuitem'
+                          disabled={action.disabled}
+                          onClick={() => {
+                            setOpenMenu(null);
+                            action.onSelect();
+                          }}
+                          className={cn(
+                            'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                            action.danger
+                              ? 'text-rose-600 active:bg-rose-50'
+                              : 'text-slate-700 active:bg-teal-50',
+                          )}
+                        >
+                          <Icon className='h-3.5 w-3.5 shrink-0' />
+                          <span>{action.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

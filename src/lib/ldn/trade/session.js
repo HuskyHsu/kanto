@@ -101,7 +101,7 @@ export class TradeSession {
         } finally {
             device.onAdapterFrame = null;
             this.pool?.close();
-            if (taken) {
+            if (taken && device.attached && !device.readEnded) {
                 try { link.leave(); } catch {}
                 // Return the link to the board's bridge. Fails if the board is already
                 // restarting after the Switch left the room.
@@ -118,8 +118,8 @@ export class TradeSession {
         while (!link.disconnected) {
             if (signal?.aborted) throw new CancelledError();
             if (this.failure) throw this.failure;
-            // The board restarts when the room ends.
-            if (!device.attached) { this.log('The board is restarting, which it does when the room ends.'); break; }
+            // The board restarts or disconnects when the room ends.
+            if (!device.attached || device.readEnded) { this.log('The board is restarting, which it does when the room ends.'); break; }
             if (this.declineRequested) { this.declineRequested = false; engine.decline(); }
             if (this.offerRequested >= 0) {
                 const slot = this.offerRequested;

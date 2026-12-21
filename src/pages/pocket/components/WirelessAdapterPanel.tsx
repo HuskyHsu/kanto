@@ -56,16 +56,23 @@ export function WirelessAdapterPanel({
     if (!device) return;
     const onRestarted = () => setRestarting(true);
     const onReattached = () => setRestarting(false);
+    const onFailed = (ev: Event) => {
+      setRestarting(false);
+      const detail = (ev as CustomEvent<unknown>).detail;
+      setError(detail instanceof Error ? detail.message : '無線轉接器重連失敗，請重新插拔 ESP32。');
+    };
     const onDisconnected = () => {
       setRestarting(false);
       onDisconnected();
     };
     device.addEventListener('restarted', onRestarted);
     device.addEventListener('reattached', onReattached);
+    device.addEventListener('failed', onFailed);
     device.addEventListener('disconnected', onDisconnected);
     return () => {
       device.removeEventListener('restarted', onRestarted);
       device.removeEventListener('reattached', onReattached);
+      device.removeEventListener('failed', onFailed);
       device.removeEventListener('disconnected', onDisconnected);
     };
   }, [device]);

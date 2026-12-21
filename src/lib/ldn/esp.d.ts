@@ -19,6 +19,7 @@ export declare class EspDevice extends EventTarget {
   info: EspDeviceInfo | null;
   attached: boolean;
   attaching: boolean;
+  readEnded: boolean;
   onAdapterFrame: ((payload: Uint8Array) => void) | null;
   heardAt: number;
   readAt: number;

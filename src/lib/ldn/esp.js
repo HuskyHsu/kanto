@@ -288,7 +288,11 @@ export class EspDevice extends EventTarget {
             // Port gone, or close() cancelled the read.
         }
         this.readEnded = true;
-        if (reader === this.reader) this.dispatchEvent(new Event('disconnected'));
+        if (reader === this.reader) {
+            this.attached = false;
+            this.finishPending();
+            this.dispatchEvent(new Event('disconnected'));
+        }
     }
 
     // A software restart keeps the USB port open. The boot banner is the only sign the chip
@@ -304,6 +308,7 @@ export class EspDevice extends EventTarget {
         if (this.attaching) this.finishPending();   // sent before boot, no reply coming
         if (!this.attached || this.attaching) return;
         this.attached = false;
+        this.finishPending();
         const report = this.recentText.match(CRASH_LINES);
         this.recentText = '';
         if (report) this.dispatchEvent(new CustomEvent('log', { detail: `the board crashed: ${report.map((l) => l.trim()).join(' | ')}` }));

@@ -61,6 +61,29 @@ const PHASE_MESSAGE_ZH: Record<string, string> = {
   'Reaching the trade pool': '正在準備交換連線...',
 };
 
+const GUIDE_TERMS = {
+  ja: {
+    pokedex: 'ポケモンずかん',
+    directCorner: 'ダイレクトコーナー',
+    unionRoom: 'ユニオンルーム',
+    tradeCenter: '1. トレードセンター',
+    colosseum: 'コロシアム',
+    yes: '1. はい',
+    becomeLeader: '2. リーダーになる',
+    joinGroup: 'グループにはいる',
+  },
+  en: {
+    pokedex: 'POKéDEX',
+    directCorner: 'DIRECT CORNER',
+    unionRoom: 'UNION ROOM',
+    tradeCenter: '1. TRADE CENTER',
+    colosseum: 'COLOSSEUM',
+    yes: '1. YES',
+    becomeLeader: '2. BECOME LEADER',
+    joinGroup: 'JOIN GROUP',
+  },
+} as const;
+
 function formatPhaseMessage(message: string): string {
   return PHASE_MESSAGE_ZH[message] ?? message;
 }
@@ -78,8 +101,11 @@ export function TradeCenterView({
   onBackupOpponentParty,
 }: TradeCenterViewProps) {
   const { displayLanguage } = useLanguage();
+  const guideTerms = displayLanguage === 'ja' ? GUIDE_TERMS.ja : GUIDE_TERMS.en;
+  const isEnglishGuide = displayLanguage !== 'ja';
   const abortRef = useRef<AbortController | null>(null);
   const sessionRef = useRef<TradeSession | null>(null);
+  const receivedInSessionRef = useRef(false);
 
   const [inSession, setInSession] = useState(false);
   const [phaseMessage, setPhaseMessage] = useState<string>(
@@ -133,6 +159,24 @@ export function TradeCenterView({
       abortRef.current?.abort();
     };
   }, []);
+
+  // End active session immediately if the ESP32 restarts or disconnects (e.g. WebUSB reset)
+  useEffect(() => {
+    if (!inSession) return;
+    if (!device || device.readEnded || !device.attached) {
+      abortRef.current?.abort();
+      return;
+    }
+    const abortSession = () => {
+      abortRef.current?.abort();
+    };
+    device.addEventListener('restarted', abortSession);
+    device.addEventListener('disconnected', abortSession);
+    return () => {
+      device.removeEventListener('restarted', abortSession);
+      device.removeEventListener('disconnected', abortSession);
+    };
+  }, [device, inSession]);
 
   const handleEvent = (ev: TradeEvent) => {
     switch (ev.event) {
@@ -198,6 +242,7 @@ export function TradeCenterView({
         break;
       }
       case 'received': {
+        receivedInSessionRef.current = true;
         setInTradeMenu(false);
         setOfferedSlot(null);
         setIsTradingAnim(false);
@@ -232,6 +277,7 @@ export function TradeCenterView({
     setInTradeMenu(false);
     setOfferedSlot(null);
     setIsTradingAnim(false);
+    receivedInSessionRef.current = false;
     setInSession(true);
 
     const controller = new AbortController();
@@ -246,10 +292,12 @@ export function TradeCenterView({
     });
     sessionRef.current = session;
 
+    let failed = false;
     try {
       await session.run(controller.signal);
     } catch (err) {
       if (!(err instanceof CancelledError)) {
+        failed = true;
         setError(err instanceof Error ? err.message : '交換連線中斷。');
       }
     } finally {
@@ -259,6 +307,13 @@ export function TradeCenterView({
       setInTradeMenu(false);
       setOfferedSlot(null);
       setIsTradingAnim(false);
+      if (!failed) {
+        setPhaseMessage(
+          receivedInSessionRef.current
+            ? '交換連線已結束（本次已完成交換）。'
+            : '已離開 Switch 交換中心。',
+        );
+      }
     }
   };
 
@@ -342,96 +397,49 @@ export function TradeCenterView({
           </summary>
 
           <div className='border-t border-teal-200/70 px-3.5 py-3'>
-
-          {displayLanguage === 'ja' ? (
             <ol className='list-decimal space-y-1.5 pl-4 leading-relaxed'>
               <li>
-                <strong>前置準備</strong>：Switch 需已取得「ポケモンずかん（圖鑑）」且隊伍至少有{' '}
+                <strong>前置準備</strong>：Switch 需已取得「{guideTerms.pokedex}（圖鑑）」且隊伍至少有{' '}
                 <strong>2 隻</strong>寶可夢；本網頁先按右上角「<strong>開始等待 Switch 連線</strong>」。
               </li>
               <li>
                 <strong>前往 2F 右側櫃台</strong>：進入寶可夢中心 2 樓，找<strong>最右側</strong>的「
                 <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
-                  ダイレクトコーナー
+                  {guideTerms.directCorner}
                 </code>
-                」（直接連接角落）服務員對話（<em>不要</em>選最左側的ユニオンルーム）。
+                」（直接連接角落）服務員對話（<em>不要</em>選最左側的
+                {isEnglishGuide ? ` ${guideTerms.unionRoom}` : guideTerms.unionRoom}）。
               </li>
               <li>
                 <strong>選擇交換中心（第 1 個選項）</strong>：點選{' '}
                 <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
-                  1. トレードセンター
+                  {guideTerms.tradeCenter}
                 </code>
-                （第 2 個是コロシアム對戰）。
+                （第 2 個是
+                {isEnglishGuide ? ` ${guideTerms.colosseum} ` : guideTerms.colosseum}對戰）。
               </li>
               <li>
                 <strong>確認存檔（第 1 個選項）</strong>：系統詢問是否寫入紀錄時，選{' '}
                 <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
-                  1. はい
+                  {guideTerms.yes}
                 </code>
                 。
               </li>
               <li>
                 <strong>擔任房主（第 2 個選項）</strong>：出現組隊選單時，選{' '}
                 <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
-                  2. リーダーになる
+                  {guideTerms.becomeLeader}
                 </code>
-                （成為隊長／開房；第 1 個「グループにはいる」是由本網頁 ESP32 自動加入，請勿點選）。
+                （成為隊長／開房；第 1 個「{guideTerms.joinGroup}」是由本網頁 ESP32 自動加入，請勿點選）。
               </li>
               <li>
                 <strong>同意連線並坐下交換</strong>：幾秒後畫面會顯示有人加入房間，按 A 鍵並選{' '}
                 <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
-                  1. はい
-                </code>
+                  {guideTerms.yes}
+                </code>{' '}
                 確認開始；進入房間後走到<strong>中央交換桌旁坐下</strong>，即可在本網頁點選要送出的寶可夢。
               </li>
             </ol>
-          ) : (
-            <ol className='list-decimal space-y-1.5 pl-4 leading-relaxed'>
-              <li>
-                <strong>Prerequisites</strong>: Make sure you have the Pokédex and at least{' '}
-                <strong>2 Pokémon</strong> in your Switch party, then click{' '}
-                <strong>「開始等待 Switch 連線」</strong> at the top-right first.
-              </li>
-              <li>
-                <strong>Go to the 2F Right Counter</strong>: Go upstairs in any Pokémon Center and
-                talk to the <strong>rightmost</strong> attendant at the{' '}
-                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
-                  DIRECT CORNER
-                </code>{' '}
-                (do <em>not</em> use the Union Room on the far left).
-              </li>
-              <li>
-                <strong>Select Trade Center (1st option)</strong>: Choose{' '}
-                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
-                  1. TRADE CENTER
-                </code>{' '}
-                (2nd option is Colosseum).
-              </li>
-              <li>
-                <strong>Save the Game (1st option)</strong>: When prompted to save, choose{' '}
-                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
-                  1. YES
-                </code>
-                .
-              </li>
-              <li>
-                <strong>Host the Room (2nd option)</strong>: Choose{' '}
-                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
-                  2. BECOME LEADER
-                </code>{' '}
-                (do <em>not</em> pick 1. JOIN GROUP — the ESP32 on this page will join your room).
-              </li>
-              <li>
-                <strong>Confirm &amp; Sit at the Table</strong>: When the web trainer joins your
-                group, press A and choose{' '}
-                <code className='rounded bg-white px-1 font-mono font-bold text-[#115e59]'>
-                  1. YES
-                </code>{' '}
-                to enter. Walk up to the <strong>trade table and sit down</strong>, then click a
-                Pokémon on this page to offer it.
-              </li>
-            </ol>
-          )}
           </div>
         </details>
 

@@ -141,6 +141,8 @@ export class WebUsbSerialPort {
         this._dtr = false;
         this._rts = false;
         this._readAborted = false;
+        this._readController = null;
+        this._onUsbDisconnect = null;
         this._rxBytes = 0;
         this._txBytes = 0;
     }
@@ -189,7 +191,30 @@ export class WebUsbSerialPort {
 
         this._open = true;
         this._readAborted = false;
+        this._attachDisconnectListener();
         this._createStreams();
+    }
+
+    _attachDisconnectListener() {
+        this._detachDisconnectListener();
+        if (typeof navigator === 'undefined' || !navigator.usb) return;
+        this._onUsbDisconnect = (event) => {
+            if (event.device !== this.usbDevice) return;
+            this._open = false;
+            this._readAborted = true;
+            if (this._readController) {
+                try { this._readController.close(); } catch {}
+                this._readController = null;
+            }
+        };
+        navigator.usb.addEventListener('disconnect', this._onUsbDisconnect);
+    }
+
+    _detachDisconnectListener() {
+        if (this._onUsbDisconnect && typeof navigator !== 'undefined' && navigator.usb) {
+            navigator.usb.removeEventListener('disconnect', this._onUsbDisconnect);
+        }
+        this._onUsbDisconnect = null;
     }
 
     async _initDriver(baudRate) {
@@ -375,6 +400,7 @@ export class WebUsbSerialPort {
 
         this.readable = new ReadableStream({
             start: (controller) => {
+                this._readController = controller;
                 const pump = async () => {
                     while (this._open && !this._readAborted) {
                         try {
@@ -416,6 +442,7 @@ export class WebUsbSerialPort {
             },
             cancel: () => {
                 this._readAborted = true;
+                this._readController = null;
             },
         });
 
@@ -425,11 +452,12 @@ export class WebUsbSerialPort {
                 const data = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
                 if (data.byteLength === 0) return;
                 this._txBytes += data.byteLength;
-                const result = await this.usbDevice.transferOut(outEndpoint, data);
+                let result = await this.usbDevice.transferOut(outEndpoint, data);
                 if (result.status === 'stall') {
                     await this.usbDevice.clearHalt('out', outEndpoint);
-                    await this.usbDevice.transferOut(outEndpoint, data);
-                } else if (result.status !== 'ok') {
+                    result = await this.usbDevice.transferOut(outEndpoint, data);
+                }
+                if (result.status !== 'ok') {
                     throw new Error(`USB transferOut failed: ${result.status}`);
                 }
             },
@@ -439,16 +467,15 @@ export class WebUsbSerialPort {
     async close() {
         this._open = false;
         this._readAborted = true;
+        this._detachDisconnectListener();
+        if (this._readController) {
+            try { this._readController.close(); } catch {}
+            this._readController = null;
+        }
         this.readable = null;
         this.writable = null;
-        if (this._dataIface !== null) {
-            try { await this.usbDevice.releaseInterface(this._dataIface); } catch {}
-        }
-        if (this._cdcCommIface !== null && this._cdcCommIface !== this._dataIface) {
-            try { await this.usbDevice.releaseInterface(this._cdcCommIface); } catch {}
-        }
+        try { await this.usbDevice.close(); } catch {}
         this._dataIface = null;
         this._cdcCommIface = null;
-        try { await this.usbDevice.close(); } catch {}
     }
 }
