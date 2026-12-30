@@ -93,11 +93,12 @@ class QrCodeRenderer {
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 width / 2,
-                height / 2,
+                height / 2 - 10,
                 Graphics.FONT_SMALL,
                 "No Pokemon Data",
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
             );
+            drawExitHint(dc, width / 2, height / 2 + 34);
             return;
         }
 
@@ -153,6 +154,7 @@ class QrCodeRenderer {
                 drawScaledLabel(dc, width / 2, 334, labelObjs[2], 70, 290);
                 drawScaledLabel(dc, width / 2, 360, labelObjs[3], 70, 250);
             }
+            drawExitHint(dc, width / 2, 386);
             return;
         }
 
@@ -181,11 +183,51 @@ class QrCodeRenderer {
             }
         }
 
-        // Bottom EV stats
+        // Bottom EV stats + hold-to-exit hint
         if (botLine1.length() > 0) {
             drawScaledLabel(dc, width / 2, 334, labelObjs[2], 70, 290);
             drawScaledLabel(dc, width / 2, 360, labelObjs[3], 70, 250);
         }
+        drawExitHint(dc, width / 2, 386);
+    }
+
+    //! Draws crisp zero-allocation "HOLD TO EXIT" 3x5 pixel hint outside the QR quiet zone.
+    private function drawExitHint(dc as Dc, cx as Number, cy as Number) as Void {
+        var text = "HOLD TO EXIT";
+        var chars = text.toCharArray();
+        var scale = 2;
+        var totalW = chars.size() * 4 * scale - scale;
+        var totalH = 5 * scale;
+        var curX = cx - totalW / 2;
+        var startY = cy - totalH / 2;
+        dc.setColor(0x6B7280, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < chars.size(); i++) {
+            var glyph = getHintGlyph(chars[i]);
+            if (glyph != null) {
+                var rows = glyph as Array<String>;
+                for (var ry = 0; ry < 5; ry++) {
+                    var rChars = rows[ry].toCharArray();
+                    for (var rx = 0; rx < 3; rx++) {
+                        if (rChars[rx] == '#') {
+                            dc.fillRectangle(curX + rx * scale, startY + ry * scale, scale, scale);
+                        }
+                    }
+                }
+            }
+            curX += 4 * scale;
+        }
+    }
+
+    private function getHintGlyph(ch as Lang.Char) as Array<String>? {
+        if (ch == 'H') { return ["#.#", "#.#", "###", "#.#", "#.#"]; }
+        if (ch == 'O') { return ["###", "#.#", "#.#", "#.#", "###"]; }
+        if (ch == 'L') { return ["#..", "#..", "#..", "#..", "###"]; }
+        if (ch == 'D') { return ["##.", "#.#", "#.#", "#.#", "##."]; }
+        if (ch == 'T') { return ["###", ".#.", ".#.", ".#.", ".#."]; }
+        if (ch == 'E') { return ["###", "#..", "##.", "#..", "###"]; }
+        if (ch == 'X') { return ["#.#", "#.#", ".#.", "#.#", "#.#"]; }
+        if (ch == 'I') { return ["###", ".#.", ".#.", ".#.", "###"]; }
+        return null;
     }
 
     private function drawGeneratingProgress(dc as Dc, cx as Number, cy as Number, stage as Number) as Void {

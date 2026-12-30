@@ -1,5 +1,6 @@
 import Toybox.ActivityMonitor;
 import Toybox.Application;
+import Toybox.Application.Properties;
 import Toybox.Background;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -44,7 +45,30 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     private var _eggBmp as WatchUi.BitmapResource or Graphics.BitmapReference or Null;
     private var _pokeballBmp as WatchUi.BitmapResource or Graphics.BitmapReference or Null;
 
+    private const MODE_MAIN = 0;
+    private const MODE_MENU = 1;
+    private const MODE_STATUS = 2;
+    private const MODE_QUEST = 3;
+    private const MODE_QR = 4;
+
+    private const PET_NONE = 0;
+    private const PET_HAPPY = 1;
+    private const PET_SLEEPY = 2;
+    private const PET_MOVE = 3;
+    private const PET_TRAIN = 4;
+    private const PET_EVOLVE = 5;
+    private const PET_EGG = 6;
+
+    private const MENU_TIMEOUT_SECS = 10;
+    private const PET_DURATION_SECS = 4;
+
     private var _isAwake as Boolean = true;
+    private var _uiMode as Number = 0;
+    private var _menuIdleSecs as Number = 0;
+    private var _lastMenuSec as Number = -1;
+    private var _petMood as Number = 0;
+    private var _petTick as Number = 0;
+    private var _lastPetSec as Number = -1;
     private var _frozenQrPayload as String = "";
     private var _pickupTick as Number = 0;
     private var _syncTick as Number = 0;
@@ -224,6 +248,73 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         "............"
     ];
 
+    // 14x12 STATUS bar-chart icon for X menu (top)
+    private const ICON_MENU_STATUS = [
+        "..............",
+        "..........###.",
+        "..........###.",
+        "......###.###.",
+        "......###.###.",
+        "..###.###.###.",
+        "..###.###.###.",
+        "..###.###.###.",
+        "..###.###.###.",
+        ".#############",
+        "..............",
+        ".............."
+    ];
+
+    // 13x13 mini QR code icon for X menu (right)
+    private const ICON_MENU_QR = [
+        "#####.#.#####",
+        "#...#...#...#",
+        "#.#.#.#.#.#.#",
+        "#...#...#...#",
+        "#####.#.#####",
+        "......#......",
+        "#.#.###.#.#.#",
+        "....#...#....",
+        "#####.#.##.##",
+        "#...#.#.#...#",
+        "#.#.#.###.#.#",
+        "#...#.#...#.#",
+        "#####.#.##.##"
+    ];
+
+    // 12x10 BACK arrow icon for X menu (bottom)
+    private const ICON_MENU_BACK = [
+        "....##......",
+        "...###......",
+        "..####......",
+        ".##########.",
+        "###########.",
+        ".##########.",
+        "..####...##.",
+        "...###...##.",
+        "....##...##.",
+        ".........##."
+    ];
+
+    // 16x16 Pokeball emblem for X menu center intersection
+    private const ICON_MENU_BALL = [
+        ".....RRRRRR.....",
+        "...RRRRRRRRRR...",
+        "..RRRRRRRRRRRR..",
+        ".RRRRRRRRRRRRRR.",
+        ".RRRRRRRRRRRRRR.",
+        "RRRRRRRRRRRRRRRR",
+        "RRRRRRKKKKRRRRRR",
+        "KKKKKKWWWWKKKKKK",
+        "KKKKKKWWWWKKKKKK",
+        "WWWWWWKKKKWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        ".WWWWWWWWWWWWWW.",
+        ".WWWWWWWWWWWWWW.",
+        "..WWWWWWWWWWWW..",
+        "...WWWWWWWWWW...",
+        ".....WWWWWW....."
+    ];
+
     public function initialize() {
         WatchFace.initialize();
         _engine = new Pk3DayCareEngine();
@@ -234,6 +325,9 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         if (b64.length() > 0) {
             _engine.importBundleIfChanged(b64);
         }
+        if (RateConfig.isExportQrEnabled()) {
+            _uiMode = MODE_QR;
+        }
         loadCachedSprite();
         requestRemoteSpriteIfNeeded();
     }
@@ -243,16 +337,25 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
 
     public function onShow() as Void {
         _isAwake = true;
-        if (!RateConfig.isExportQrEnabled()) {
+        if (RateConfig.isExportQrEnabled()) {
+            _uiMode = MODE_QR;
+        }
+        if (_uiMode != MODE_QR) {
             _frozenQrPayload = "";
             _qrRenderer.clearCache();
+            loadCachedSprite();
+            _mapper.syncActivity(_engine);
         }
-        loadCachedSprite();
-        _mapper.syncActivity(_engine);
     }
 
     public function onHide() as Void {
         _activePickup = null;
+        _pickupTick = 0;
+        _petMood = PET_NONE;
+        _petTick = 0;
+        if (_uiMode != MODE_QR) {
+            _uiMode = MODE_MAIN;
+        }
     }
 
     public function onSettingsChanged() as Void {
@@ -263,7 +366,12 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
                 _qrRenderer.clearCache();
             }
         }
-        if (!RateConfig.isExportQrEnabled()) {
+        if (RateConfig.isExportQrEnabled()) {
+            _uiMode = MODE_QR;
+            _activePickup = null;
+            _petMood = PET_NONE;
+        } else if (_uiMode == MODE_QR) {
+            _uiMode = MODE_MAIN;
             _frozenQrPayload = "";
             _qrRenderer.clearCache();
         }
@@ -348,12 +456,18 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         }
     }
 
-    //! Pure black OLED sleep mode (0% lit pixels). Preserves QR cache while export mode is active.
+    //! Pure black OLED sleep mode (0% lit pixels).
+    //! Preserves QR mode & cache across sleep/wake for smooth phone scanning;
+    //! auto-dismisses transient menu/status/quest pages back to main watch face.
     public function onEnterSleep() as Void {
         _isAwake = false;
         _activePickup = null;
         _pickupTick = 0;
-        if (!RateConfig.isExportQrEnabled()) {
+        _petMood = PET_NONE;
+        _petTick = 0;
+        _menuIdleSecs = 0;
+        if (_uiMode != MODE_QR) {
+            _uiMode = MODE_MAIN;
             _frozenQrPayload = "";
             _qrRenderer.clearCache();
         }
@@ -363,14 +477,129 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
     //! Wake up: sync activity (unless frozen in QR export mode) and trigger pickup animation if queued.
     public function onExitSleep() as Void {
         _isAwake = true;
-        if (!RateConfig.isExportQrEnabled()) {
+        if (_uiMode != MODE_QR) {
             _mapper.syncActivity(_engine);
             if (_mapper.hasPendingPickup()) {
                 _activePickup = _mapper.popPendingPickup();
                 _pickupTick = 0;
+                _petMood = PET_NONE;
+                _petTick = 0;
             }
         }
         WatchUi.requestUpdate();
+    }
+
+    //! Handle long-press (touch-and-hold) coordinates from DayCareWatchFaceDelegate.
+    //! Plan C:
+    //! - Main face center (Pokemon sprite): mood-based petting interaction (1Hz animation).
+    //! - Main face outer ring (top/bottom/sides): open X 4-quadrant action menu.
+    //! - X menu: Top=STATUS, Right=EXPORT QR, Left=QUEST, Bottom/Center=BACK (+retry sync).
+    //! - STATUS / QUEST / QR: long-press anywhere returns to Main face.
+    public function onLongPress(x as Number, y as Number) as Boolean {
+        _isAwake = true;
+
+        if (_uiMode == MODE_QR) {
+            exitQrMode();
+            return true;
+        }
+
+        if (_uiMode == MODE_STATUS || _uiMode == MODE_QUEST) {
+            _uiMode = MODE_MAIN;
+            return true;
+        }
+
+        if (_uiMode == MODE_MENU) {
+            var dx = x - CENTER_X;
+            var dy = y - CENTER_X;
+            var adx = dx < 0 ? -dx : dx;
+            var ady = dy < 0 ? -dy : dy;
+            _menuIdleSecs = 0;
+
+            if (adx < 34 && ady < 34) {
+                _uiMode = MODE_MAIN;
+                return true;
+            }
+
+            if (ady >= adx) {
+                if (dy < 0) {
+                    _uiMode = MODE_STATUS;
+                } else {
+                    _uiMode = MODE_MAIN;
+                    if (isSyncingSprite()) {
+                        requestRemoteSpriteIfNeeded();
+                    }
+                }
+            } else {
+                if (dx > 0) {
+                    enterQrMode();
+                } else {
+                    _uiMode = MODE_QUEST;
+                }
+            }
+            return true;
+        }
+
+        // MODE_MAIN: center Pokemon hit zone triggers petting; outer area opens X menu
+        if (x >= 104 && x <= 312 && y >= 120 && y <= 274) {
+            triggerPetInteraction();
+            return true;
+        }
+
+        _uiMode = MODE_MENU;
+        _menuIdleSecs = 0;
+        _lastMenuSec = System.getClockTime().sec;
+        _petMood = PET_NONE;
+        _petTick = 0;
+        return true;
+    }
+
+    private function enterQrMode() as Void {
+        _uiMode = MODE_QR;
+        _activePickup = null;
+        _pickupTick = 0;
+        _petMood = PET_NONE;
+        _petTick = 0;
+        _menuIdleSecs = 0;
+    }
+
+    private function exitQrMode() as Void {
+        _uiMode = MODE_MAIN;
+        _frozenQrPayload = "";
+        _qrRenderer.clearCache();
+        if (RateConfig.isExportQrEnabled()) {
+            try {
+                Properties.setValue("showExportQr", false);
+            } catch (ex) {
+            }
+        }
+    }
+
+    private function triggerPetInteraction() as Void {
+        if (_activePickup != null) {
+            return;
+        }
+        if (!_engine.hasLoadedPokemon()) {
+            _petMood = PET_EGG;
+        } else {
+            var bb = _mapper.getCurrentBodyBattery();
+            var bbVal = bb != null ? (bb as Number) : 100;
+            var hour = System.getClockTime().hour;
+            var moveBar = _mapper.getMoveBarLevel();
+            var hr = _mapper.getCurrentHeartRate();
+            if (bbVal <= 20 || hour >= 23 || hour < 6) {
+                _petMood = PET_SLEEPY;
+            } else if (moveBar >= 1) {
+                _petMood = PET_MOVE;
+            } else if (hr != null && (hr as Number) >= 120) {
+                _petMood = PET_TRAIN;
+            } else if (_mapper.canEvolve(_engine)) {
+                _petMood = PET_EVOLVE;
+            } else {
+                _petMood = PET_HAPPY;
+            }
+        }
+        _petTick = 0;
+        _lastPetSec = System.getClockTime().sec;
     }
 
     private function isSyncingSprite() as Boolean {
@@ -387,6 +616,20 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             return;
         }
 
+        var curSec = System.getClockTime().sec;
+
+        // Auto-timeout X action menu after 10s of inactivity
+        if (_uiMode == MODE_MENU) {
+            if (_lastMenuSec != curSec) {
+                _lastMenuSec = curSec;
+                _menuIdleSecs++;
+                if (_menuIdleSecs >= MENU_TIMEOUT_SECS) {
+                    _uiMode = MODE_MAIN;
+                    _menuIdleSecs = 0;
+                }
+            }
+        }
+
         // Advance frame counters on 1Hz awake updates (Watch Faces cannot use Toybox.Timer)
         if (isSyncingSprite()) {
             _syncTick = (_syncTick + 1) % 6;
@@ -398,9 +641,18 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
                 _pickupTick = 0;
             }
         }
+        if (_petMood != PET_NONE && _lastPetSec != curSec) {
+            _lastPetSec = curSec;
+            _petTick++;
+            if (_petTick >= PET_DURATION_SECS) {
+                _petMood = PET_NONE;
+                _petTick = 0;
+            }
+        }
 
-        // 2. Export QR Mode (freeze snapshot on entry, zero wait on subsequent wakes)
-        if (RateConfig.isExportQrEnabled()) {
+        // 2. Export QR Mode (freeze snapshot on entry, survives sleep until long-press exit)
+        if (_uiMode == MODE_QR || RateConfig.isExportQrEnabled()) {
+            _uiMode = MODE_QR;
             if (_frozenQrPayload.length() == 0 && _engine.hasLoadedPokemon()) {
                 _mapper.syncActivity(_engine);
                 _frozenQrPayload = _engine.exportWithReportBase64();
@@ -411,7 +663,27 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         _frozenQrPayload = "";
         _qrRenderer.clearCache();
 
-        // 3. Active Mode
+        // 3. X 4-Quadrant Action Menu
+        if (_uiMode == MODE_MENU) {
+            drawActionMenu(dc);
+            return;
+        }
+
+        // 4. Pokemon STATUS Profile Sub-page
+        if (_uiMode == MODE_STATUS) {
+            _mapper.syncActivity(_engine);
+            drawStatusPage(dc);
+            return;
+        }
+
+        // 5. Today QUEST & Pickups Sub-page
+        if (_uiMode == MODE_QUEST) {
+            _mapper.syncActivity(_engine);
+            drawQuestPage(dc);
+            return;
+        }
+
+        // 6. Active Main Watch Face Mode
         _mapper.syncActivity(_engine);
 
         dc.setColor(COL_BG, COL_BG);
@@ -558,7 +830,7 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         var spriteX = 112; // (416 - 192) / 2
         var spriteY = 102;
 
-        // Pickup animation offsets for sprite
+        // Pickup / Petting animation offsets for sprite
         if (_activePickup != null) {
             if (_pickupTick >= 2 && _pickupTick < 4) {
                 // Stage 2: chomp squash
@@ -566,6 +838,16 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             } else if (_pickupTick >= 4) {
                 // Stage 3: happy bounce
                 spriteY -= 6;
+            }
+        } else if (_petMood != PET_NONE) {
+            if (_petMood == PET_HAPPY || _petMood == PET_EVOLVE || _petMood == PET_TRAIN) {
+                spriteY += ((_petTick % 2) == 0) ? -6 : -1;
+            } else if (_petMood == PET_SLEEPY) {
+                spriteY += 3;
+            } else if (_petMood == PET_MOVE) {
+                spriteX += ((_petTick % 2) == 0) ? -4 : 4;
+            } else if (_petMood == PET_EGG) {
+                spriteX += ((_petTick % 2) == 0) ? -3 : 3;
             }
         }
 
@@ -581,8 +863,12 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             drawMilestoneIcons(dc);
         }
 
-        // Top-right corner mood indicator (hidden during pickup animation)
-        if (_activePickup == null) {
+        // Top-right corner mood indicator (hidden during pickup or petting animation)
+        if (_activePickup != null) {
+            drawPickupAnimation(dc);
+        } else if (_petMood != PET_NONE) {
+            drawPetAnimation(dc);
+        } else {
             var hour = System.getClockTime().hour;
             var moveBar = _mapper.getMoveBarLevel();
             var hr = _mapper.getCurrentHeartRate();
@@ -597,14 +883,14 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             } else if (_mapper.isHappyMood(bbVal)) {
                 drawGrid15x(dc, 302, 134, ICON_NOTE, { '#' => COL_MINT });
             }
-        } else {
-            drawPickupAnimation(dc);
         }
     }
 
     //! Direct 24x24 -> 192x192 pixel rendering via dc.fillRectangle(x, y, 8, 8).
     //! Avoids 73KB BufferedBitmap allocation.
     private function drawPokemonSprite(dc as Dc, x0 as Number, y0 as Number) as Void {
+        var offX = x0 - 112;
+        var offY = y0 - 102;
         if (
             _engine.hasLoadedPokemon() &&
             _cachedSpriteBmp != null &&
@@ -614,10 +900,10 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             var bw = bmp.getWidth();
             var bh = bmp.getHeight();
             if (bw >= 120 && bw <= 192) {
-                dc.drawBitmap(CENTER_X - bw / 2, 196 - bh / 2, bmp);
+                dc.drawBitmap(CENTER_X + offX - bw / 2, 196 + offY - bh / 2, bmp);
             } else {
                 // Exact 2x integer scale (64x64 -> 128x128) minimizes bilinear blur
-                dc.drawScaledBitmap(CENTER_X - 64, 196 - 64, 128, 128, bmp);
+                dc.drawScaledBitmap(CENTER_X + offX - 64, 196 + offY - 64, 128, 128, bmp);
             }
             return;
         }
@@ -654,7 +940,7 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             }
             drawTransferLines(dc, _syncTick, true);
             if (_pokeballBmp != null) {
-                dc.drawBitmap(CENTER_X - 96, 196 - 96 + bobY, _pokeballBmp as WatchUi.BitmapResource);
+                dc.drawBitmap(CENTER_X + offX - 96, 196 + offY - 96 + bobY, _pokeballBmp as WatchUi.BitmapResource);
             }
             drawTransferLines(dc, _syncTick, false);
             return;
@@ -664,7 +950,7 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             _eggBmp = WatchUi.loadResource(Rez.Drawables.EggSprite);
         }
         if (_eggBmp != null) {
-            dc.drawBitmap(CENTER_X - 96, 196 - 96 - 10, _eggBmp as WatchUi.BitmapResource);
+            dc.drawBitmap(CENTER_X + offX - 96, 196 + offY - 96 - 10, _eggBmp as WatchUi.BitmapResource);
         }
         dc.setColor(COL_DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(CENTER_X, 264, Graphics.FONT_XTINY, "No .pk3", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -745,6 +1031,337 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
             'W' => COL_WHITE
         };
         drawGrid15x(dc, iconX, curY, EVO_SPARKLE, evoPal);
+    }
+
+    //! Mood-reactive petting animation triggered by long-pressing the center Pokemon (4s at 1Hz).
+    private function drawPetAnimation(dc as Dc) as Void {
+        var bubbleText = "Happy!";
+        var borderCol = COL_MINT;
+        var floatUp = _petTick * 4;
+        if (floatUp > 14) {
+            floatUp = 14;
+        }
+
+        if (_petMood == PET_SLEEPY) {
+            bubbleText = "Sleepy...";
+            borderCol = COL_ORANGE;
+            drawGrid15x(dc, 302, 134 - _petTick * 2, ICON_ZZZ, { '#' => COL_ORANGE });
+        } else if (_petMood == PET_MOVE) {
+            bubbleText = "Let's walk!";
+            borderCol = COL_YELLOW;
+            var bump = ((_petTick % 2) == 0) ? -3 : 0;
+            drawGrid15x(dc, 302, 134 + bump, ICON_EXCL, { '#' => COL_YELLOW });
+            drawGrid15x(dc, 310, 134 + bump, ICON_EXCL, { '#' => COL_YELLOW });
+        } else if (_petMood == PET_TRAIN) {
+            bubbleText = "Training!";
+            borderCol = COL_ORANGE;
+            var flameY = 132 - ((_petTick % 2) == 0 ? 4 : 0);
+            drawGrid15x(dc, 302, flameY, ICON_FLAME, { 'R' => COL_RED, 'O' => COL_ORANGE, 'Y' => COL_YELLOW });
+        } else if (_petMood == PET_EVOLVE) {
+            bubbleText = "Ready to evolve!";
+            borderCol = COL_YELLOW;
+            drawPixelGrid(dc, 286, 128 - floatUp, 2, ICON_HEART, { '#' => COL_YELLOW });
+            drawPixelGrid(dc, 304, 134 - floatUp, 2, ICON_HEART, { '#' => COL_MINT });
+        } else if (_petMood == PET_EGG) {
+            bubbleText = "Warming egg...";
+            borderCol = COL_SKY;
+            drawPixelGrid(dc, 294, 134 - floatUp, 2, ICON_HEART, { '#' => COL_PINK });
+        } else {
+            // PET_HAPPY: show "Happy!" then current Friendship value
+            if (_petTick >= 2) {
+                bubbleText = "FR " + _engine.getFriendship().toString() + " / 255";
+                borderCol = COL_PINK;
+            }
+            drawPixelGrid(dc, 286, 128 - floatUp, 2, ICON_HEART, { '#' => COL_RED });
+            drawPixelGrid(dc, 304, 134 - floatUp, 2, ICON_HEART, { '#' => COL_PINK });
+        }
+
+        var bubbleW = 204;
+        var bubbleH = 24;
+        var bx = CENTER_X - bubbleW / 2;
+        var by = 266;
+        dc.setColor(COL_TRACK_BG, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(bx, by, bubbleW, bubbleH, 10);
+        dc.setColor(borderCol, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(bx, by, bubbleW, bubbleH, 10);
+        dc.setColor(COL_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(CENTER_X, by + bubbleH / 2, Graphics.FONT_XTINY, bubbleText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // =========================================================
+    // 5. X 4-Quadrant Action Menu (MODE_MENU)
+    // =========================================================
+    private function drawActionMenu(dc as Dc) as Void {
+        dc.setColor(COL_BG, COL_BG);
+        dc.clear();
+
+        // Outer subtle tactical ring
+        dc.setColor(COL_TAG_BG, Graphics.COLOR_TRANSPARENT);
+        dc.drawCircle(CENTER_X, CENTER_X, 198);
+
+        // Crisp diagonal X dividers splitting circular screen into Top / Right / Bottom / Left
+        dc.setColor(COL_TAG_BORDER, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(68, 68, 348, 348);
+        dc.drawLine(348, 68, 68, 348);
+
+        // TOP quadrant: STATUS (Pokemon profile, EV & Friendship)
+        drawPixelGrid(dc, CENTER_X - 14, 48, 2, ICON_MENU_STATUS, { '#' => COL_SKY });
+        dc.setColor(COL_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(CENTER_X, 92, Graphics.FONT_XTINY, "STATUS", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawPixelTextCentered(dc, CENTER_X, 118, 2, "EV & FR", COL_SKY);
+
+        // RIGHT quadrant: EXPORT QR
+        drawPixelGrid(dc, 314, 166, 2, ICON_MENU_QR, { '#' => COL_MINT });
+        dc.setColor(COL_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(327, 212, Graphics.FONT_XTINY, "QR", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawPixelTextCentered(dc, 327, 236, 2, "EXPORT", COL_MINT);
+
+        // LEFT quadrant: QUEST (today's step pickups & daily EV)
+        drawPixelGrid(dc, 77, 168, 2, ICON_BERRY, { 'G' => COL_MINT, 'B' => COL_YELLOW, 'W' => COL_WHITE });
+        dc.setColor(COL_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(89, 212, Graphics.FONT_XTINY, "QUEST", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawPixelTextCentered(dc, 89, 236, 2, "TODAY", COL_YELLOW);
+
+        // BOTTOM quadrant: BACK (or SYNC when sprite cache is pending)
+        var syncing = isSyncingSprite();
+        var botCol = syncing ? COL_SKY : COL_DIM;
+        drawPixelGrid(dc, CENTER_X - 12, 282, 2, ICON_MENU_BACK, { '#' => botCol });
+        dc.setColor(COL_HUD_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(CENTER_X, 320, Graphics.FONT_XTINY, syncing ? "SYNC" : "BACK", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawPixelTextCentered(dc, CENTER_X, 348, 2, "HOLD AREA", COL_DIM);
+
+        // Subtle auto-close countdown bar at bottom (y=366)
+        var rem = MENU_TIMEOUT_SECS - _menuIdleSecs;
+        if (rem < 0) {
+            rem = 0;
+        }
+        var barW = 80;
+        var fillW = (barW * rem) / MENU_TIMEOUT_SECS;
+        dc.setColor(COL_TAG_BG, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(CENTER_X - barW / 2, 366, barW, 4, 2);
+        if (fillW > 0) {
+            dc.setColor(COL_DOT, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(CENTER_X - barW / 2, 366, fillW, 4, 2);
+        }
+
+        // Center Pokeball emblem covering the X intersection (also returns to Main)
+        dc.setColor(COL_BG, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(CENTER_X, CENTER_X, 24);
+        dc.setColor(COL_TAG_BORDER, Graphics.COLOR_TRANSPARENT);
+        dc.drawCircle(CENTER_X, CENTER_X, 24);
+        drawPixelGrid(dc, CENTER_X - 16, CENTER_X - 16, 2, ICON_MENU_BALL, {
+            'R' => COL_RED,
+            'W' => COL_HUD_TEXT,
+            'K' => COL_BG
+        });
+    }
+
+    // =========================================================
+    // 6. Pokemon STATUS Profile Sub-page (MODE_STATUS)
+    // =========================================================
+    private function drawStatusPage(dc as Dc) as Void {
+        dc.setColor(COL_BG, COL_BG);
+        dc.clear();
+
+        if (!_engine.hasLoadedPokemon()) {
+            dc.setColor(COL_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(CENTER_X, 180, Graphics.FONT_SMALL, "No .pk3 Loaded", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.setColor(COL_DIM, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(CENTER_X, 218, Graphics.FONT_XTINY, "Import in Connect IQ App", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            drawPixelTextCentered(dc, CENTER_X, 376, 2, "HOLD TO EXIT", COL_DIM);
+            return;
+        }
+
+        // Header: #ID Name (* if shiny)
+        var spName = _engine.getSpeciesName();
+        var title = "#" + _engine.getNationalId().toString();
+        if (spName.length() > 0) {
+            title = title + " " + spName;
+        }
+        if (_engine.isShiny()) {
+            title = title + " *";
+        }
+        dc.setColor(_engine.isShiny() ? COL_YELLOW : COL_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(CENTER_X, 46, Graphics.FONT_XTINY, title, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Sub-header: Lv.XX  Xd  Y pkt
+        var lv = _engine.getLevel();
+        var summary = _engine.getGrowthSummary();
+        var days = summary[:days] as Number;
+        var pickups = summary[:pickups] as Number;
+        var subLine = "Lv." + lv.toString() + "  " + days.toString() + "d  " + pickups.toString() + " pkt";
+        dc.setColor(COL_DIM, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(CENTER_X, 74, Graphics.FONT_XTINY, subLine, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Next level EXP needed
+        var nextText = "MAX LEVEL";
+        if (lv < 100) {
+            var nextExp = _engine.getMinExpForLevel(lv + 1, _engine.getExpGroup()) - _engine.getExp();
+            if (nextExp < 0) {
+                nextExp = 0;
+            }
+            nextText = "NEXT " + formatWithCommas(nextExp) + " EXP";
+        }
+        drawPixelTextCentered(dc, CENTER_X, 98, 2, nextText, COL_SKY);
+
+        // Friendship row (x=76..340, y=118..146)
+        var fr = _engine.getFriendship();
+        drawPixelGrid(dc, 78, 115, 2, ICON_HEART, { '#' => COL_PINK });
+        drawPixelTextCentered(dc, 108, 121, 2, "FR", COL_PINK);
+        drawPixelTextCentered(dc, 304, 121, 2, fr.toString() + "/255", COL_HUD_TEXT);
+
+        var frTrackX = 76;
+        var frTrackW = 264;
+        drawBarTrack(dc, frTrackX, 132, frTrackW, 12);
+        var frFillW = ((frTrackW - 6) * fr) / 255;
+        if (frFillW > 0) {
+            dc.setColor(COL_PINK, Graphics.COLOR_TRANSPARENT);
+            if (frFillW >= 8) {
+                dc.fillRoundedRectangle(frTrackX + 3, 135, frFillW, 6, 3);
+            } else {
+                dc.fillRectangle(frTrackX + 3, 135, frFillW, 6);
+            }
+        }
+
+        // 6-Stat Cumulative EV Bars (y=162..312)
+        var evNames = ["HP", "ATK", "DEF", "SPA", "SPD", "SPE"];
+        var evCols = [COL_MINT, COL_RED, COL_ORANGE, COL_SKY, COL_PINK, COL_YELLOW];
+        var barX = 112;
+        var barW = 186;
+        for (var i = 0; i < 6; i++) {
+            var ry = 166 + i * 26;
+            var ev = _engine.getEv(i);
+            drawPixelTextCentered(dc, 86, ry, 2, evNames[i], evCols[i]);
+            drawBarTrack(dc, barX, ry - 6, barW, 12);
+            var fillW = ((barW - 6) * ev) / 252;
+            if (fillW > 0) {
+                dc.setColor(evCols[i], Graphics.COLOR_TRANSPARENT);
+                if (fillW >= 8) {
+                    dc.fillRoundedRectangle(barX + 3, ry - 3, fillW, 6, 3);
+                } else {
+                    dc.fillRectangle(barX + 3, ry - 3, fillW, 6);
+                }
+            }
+            var valCol = (ev >= 252) ? COL_YELLOW : COL_HUD_TEXT;
+            drawPixelTextCentered(dc, 326, ry, 2, ev.toString(), valCol);
+        }
+
+        // Total EV footer (y=342)
+        var totalEv = _engine.getTotalEvs();
+        var totalCol = (totalEv >= 510) ? COL_YELLOW : COL_MINT;
+        drawPixelTextCentered(dc, CENTER_X, 342, 2, "EV " + totalEv.toString() + " / 510", totalCol);
+
+        // Hold to exit hint (y=376)
+        drawPixelTextCentered(dc, CENTER_X, 376, 2, "HOLD TO EXIT", COL_DIM);
+    }
+
+    // =========================================================
+    // 7. Today QUEST & Pickups Sub-page (MODE_QUEST)
+    // =========================================================
+    private function drawQuestPage(dc as Dc) as Void {
+        dc.setColor(COL_BG, COL_BG);
+        dc.clear();
+
+        var q = _mapper.getDailyQuestStatus();
+        var steps = q[:steps] as Number;
+        var stepGoal = q[:stepGoal] as Number;
+        var p80 = q[:picked80] as Boolean;
+        var p100 = q[:picked100] as Boolean;
+        var p120 = q[:picked120] as Boolean;
+        var hpDone = q[:hpDone] as Boolean;
+        var spdDone = q[:spdDone] as Boolean;
+        var frDone = q[:frInteracted] as Boolean;
+        var evMap = q[:evMap] as Array<Number>;
+
+        // Header
+        drawPixelTextCentered(dc, CENTER_X, 44, 2, "TODAY QUEST", COL_YELLOW);
+
+        // Steps vs Goal + percentage
+        var pct = stepGoal > 0 ? ((steps * 100) / stepGoal) : 0;
+        var stepText = formatWithCommas(steps) + " / " + formatWithCommas(stepGoal);
+        dc.setColor(COL_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(CENTER_X, 74, Graphics.FONT_XTINY, stepText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Step progress bar scaled to 120% goal (with 80% and 100% tick notches)
+        var barX = 74;
+        var barW = 268;
+        var barY = 96;
+        drawBarTrack(dc, barX, barY, barW, 14);
+        var maxSteps = (stepGoal * 120) / 100;
+        if (maxSteps <= 0) {
+            maxSteps = 12000;
+        }
+        var clampedSteps = steps > maxSteps ? maxSteps : steps;
+        var fillW = ((barW - 6) * clampedSteps) / maxSteps;
+        if (fillW > 0) {
+            var barCol = (pct >= 100) ? COL_MINT : (pct >= 80 ? COL_YELLOW : COL_SKY);
+            dc.setColor(barCol, Graphics.COLOR_TRANSPARENT);
+            if (fillW >= 8) {
+                dc.fillRoundedRectangle(barX + 3, barY + 3, fillW, 8, 4);
+            } else {
+                dc.fillRectangle(barX + 3, barY + 3, fillW, 8);
+            }
+        }
+        // 80% and 100% vertical reference ticks on bar
+        var tick80X = barX + 3 + ((barW - 6) * 80) / 120;
+        var tick100X = barX + 3 + ((barW - 6) * 100) / 120;
+        dc.setColor(COL_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(tick80X, barY + 1, 2, 12);
+        dc.fillRectangle(tick100X, barY + 1, 2, 12);
+
+        drawPixelTextCentered(dc, CENTER_X, 124, 2, pct.toString() + "% GOAL", pct >= 100 ? COL_MINT : COL_DIM);
+
+        // 3-Stage Step Pickup Cards (80% / 100% / 120%)
+        var stageLabels = ["80%", "100%", "120%"];
+        var stageDone = [p80, p100, p120];
+        var cardW = 84;
+        var cardH = 48;
+        var cardXs = [70, 166, 262];
+        var cardY = 144;
+        for (var i = 0; i < 3; i++) {
+            var done = stageDone[i];
+            var cx = cardXs[i];
+            dc.setColor(done ? COL_TAG_BG : COL_PILL_BG, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(cx, cardY, cardW, cardH, 10);
+            dc.setColor(done ? COL_MINT : COL_TAG_BORDER, Graphics.COLOR_TRANSPARENT);
+            dc.drawRoundedRectangle(cx, cardY, cardW, cardH, 10);
+            drawPixelTextCentered(dc, cx + cardW / 2, cardY + 16, 2, stageLabels[i], done ? COL_WHITE : COL_DIM);
+            drawPixelTextCentered(dc, cx + cardW / 2, cardY + 34, 2, done ? "DONE" : "WAIT", done ? COL_MINT : COL_DOT);
+        }
+
+        // Daily Bonus Pills: HP Goal / SPD Rest / FR Daily
+        var bonusLabels = ["HP GOAL", "SPD BB", "FR DAY"];
+        var bonusDone = [hpDone, spdDone, frDone];
+        var bonusCols = [COL_MINT, COL_SKY, COL_PINK];
+        var bCardW = 84;
+        var bCardH = 26;
+        var bCardY = 208;
+        for (var i = 0; i < 3; i++) {
+            var done = bonusDone[i];
+            var bx = cardXs[i];
+            dc.setColor(COL_PILL_BG, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(bx, bCardY, bCardW, bCardH, 8);
+            dc.setColor(done ? bonusCols[i] : COL_TAG_BORDER, Graphics.COLOR_TRANSPARENT);
+            dc.drawRoundedRectangle(bx, bCardY, bCardW, bCardH, 8);
+            drawPixelTextCentered(dc, bx + bCardW / 2, bCardY + bCardH / 2, 2, bonusLabels[i], done ? bonusCols[i] : COL_DOT);
+        }
+
+        // Today's EV Gain Grid (2 rows x 3 columns)
+        drawPixelTextCentered(dc, CENTER_X, 258, 2, "TODAY EV", COL_DIM);
+        var evNames = ["HP", "ATK", "DEF", "SPA", "SPD", "SPE"];
+        var gridXs = [110, 208, 306];
+        for (var i = 0; i < 6; i++) {
+            var row = i / 3;
+            var col = i % 3;
+            var gx = gridXs[col];
+            var gy = 286 + row * 28;
+            var val = evMap[i];
+            var txt = evNames[i] + " +" + val.toString();
+            drawPixelTextCentered(dc, gx, gy, 2, txt, val > 0 ? COL_MINT : COL_DOT);
+        }
+
+        // Hold to exit hint (y=376)
+        drawPixelTextCentered(dc, CENTER_X, 376, 2, "HOLD TO EXIT", COL_DIM);
     }
 
     //! 3-Stage Pickup Frame Animation (0..3s at 200ms/tick = 15 ticks).
@@ -1056,15 +1673,39 @@ class DayCareWatchFaceView extends WatchUi.WatchFace {
         if (ch == '8') { return ["###", "#.#", "###", "#.#", "###"]; }
         if (ch == '9') { return ["###", "#.#", "###", "..#", "###"]; }
         if (ch == 'A') { return [".#.", "#.#", "###", "#.#", "#.#"]; }
+        if (ch == 'B') { return ["##.", "#.#", "##.", "#.#", "##."]; }
+        if (ch == 'C') { return ["###", "#..", "#..", "#..", "###"]; }
         if (ch == 'D') { return ["##.", "#.#", "#.#", "#.#", "##."]; }
         if (ch == 'E') { return ["###", "#..", "##.", "#..", "###"]; }
         if (ch == 'F') { return ["###", "#..", "##.", "#..", "#.."]; }
+        if (ch == 'G') { return ["###", "#..", "#.#", "#.#", "###"]; }
         if (ch == 'H') { return ["#.#", "#.#", "###", "#.#", "#.#"]; }
+        if (ch == 'I') { return ["###", ".#.", ".#.", ".#.", "###"]; }
+        if (ch == 'J') { return ["..#", "..#", "..#", "#.#", "###"]; }
         if (ch == 'K') { return ["#.#", "#.#", "##.", "#.#", "#.#"]; }
+        if (ch == 'L') { return ["#..", "#..", "#..", "#..", "###"]; }
+        if (ch == 'M') { return ["#.#", "###", "#.#", "#.#", "#.#"]; }
+        if (ch == 'N') { return ["###", "#.#", "#.#", "#.#", "#.#"]; }
+        if (ch == 'O') { return ["###", "#.#", "#.#", "#.#", "###"]; }
         if (ch == 'P') { return ["###", "#.#", "###", "#..", "#.."]; }
+        if (ch == 'Q') { return ["###", "#.#", "#.#", "###", "..#"]; }
+        if (ch == 'R') { return ["##.", "#.#", "##.", "#.#", "#.#"]; }
         if (ch == 'S') { return ["###", "#..", "###", "..#", "###"]; }
+        if (ch == 'T') { return ["###", ".#.", ".#.", ".#.", ".#."]; }
+        if (ch == 'U') { return ["#.#", "#.#", "#.#", "#.#", "###"]; }
+        if (ch == 'V') { return ["#.#", "#.#", "#.#", "#.#", ".#."]; }
+        if (ch == 'W') { return ["#.#", "#.#", "#.#", "###", "#.#"]; }
         if (ch == 'X') { return ["#.#", "#.#", ".#.", "#.#", "#.#"]; }
+        if (ch == 'Y') { return ["#.#", "#.#", ".#.", ".#.", ".#."]; }
+        if (ch == 'Z') { return ["###", "..#", ".#.", "#..", "###"]; }
         if (ch == '+') { return ["...", ".#.", "###", ".#.", "..."]; }
+        if (ch == '-') { return ["...", "...", "###", "...", "..."]; }
+        if (ch == '/') { return ["..#", "..#", ".#.", "#..", "#.."]; }
+        if (ch == '%') { return ["#.#", "..#", ".#.", "#..", "#.#"]; }
+        if (ch == '&') { return [".#.", "#.#", ".#.", "#.#", ".##"]; }
+        if (ch == ':') { return ["...", ".#.", "...", ".#.", "..."]; }
+        if (ch == '!') { return [".#.", ".#.", ".#.", "...", ".#."]; }
+        if (ch == ',') { return ["...", "...", "...", ".#.", "#.."]; }
         return null;
     }
 }

@@ -317,6 +317,32 @@ class ActivityMapper {
         return _dailyEvMap;
     }
 
+    //! Returns today's quest & pickup progress snapshot for the QUEST sub-page.
+    public function getDailyQuestStatus() as Lang.Dictionary {
+        var info = ActivityMonitor.getInfo();
+        var steps = 0;
+        var stepGoal = DEFAULT_STEP_GOAL;
+        if (info != null) {
+            if (info has :steps && info.steps != null) {
+                steps = info.steps as Lang.Number;
+            }
+            if (info has :stepGoal && info.stepGoal != null && (info.stepGoal as Lang.Number) > 0) {
+                stepGoal = info.stepGoal as Lang.Number;
+            }
+        }
+        return {
+            :steps => steps,
+            :stepGoal => stepGoal,
+            :picked80 => _picked80,
+            :picked100 => _picked100,
+            :picked120 => _picked120,
+            :hpDone => _hpDoneToday,
+            :spdDone => _spdDoneToday,
+            :frInteracted => _frInteractedToday,
+            :evMap => _dailyEvMap
+        };
+    }
+
     //! Returns true if a pickup event is queued for onExitSleep animation.
     public function hasPendingPickup() as Lang.Boolean {
         var queue = getPickupQueue();

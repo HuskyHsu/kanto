@@ -18,8 +18,9 @@ class DayCareApp extends Application.AppBase {
     }
 
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
-        _view = new DayCareWatchFaceView();
-        return [_view];
+        var view = new DayCareWatchFaceView();
+        _view = view;
+        return [view, new DayCareWatchFaceDelegate(view)];
     }
 
     function getSettingsView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] or Null {
